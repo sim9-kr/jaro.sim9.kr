@@ -295,6 +295,16 @@ select.sort{padding:9px 12px;border:1px solid var(--line2);border-radius:var(--r
 .vs .pos{color:#8fd0a8}.vs .neg{color:#eec27a}
 .esttag{display:inline-block;font-size:11px;font-weight:800;background:#3a332a;color:#eec27a;border-radius:5px;padding:2px 7px;margin-left:6px;vertical-align:2px}
 
+/* ---------- WHY JARO ---------- */
+.whygrid{display:grid;gap:22px}
+@media(min-width:560px){.whygrid{grid-template-columns:1fr 1fr}}
+@media(min-width:1020px){.whygrid{grid-template-columns:repeat(4,1fr);gap:32px}}
+.whyitem{border-top:2px solid var(--ink);padding-top:13px}
+.whyitem h3{margin:0 0 7px;font-size:15.5px;letter-spacing:-.015em}
+.whyitem p{margin:0;font-size:13.5px;color:var(--ink2);line-height:1.7}
+.calcreset{margin-top:16px;background:transparent;border:1px solid #4a443a;color:#d8d0c0;border-radius:var(--r-md);padding:10px 18px;font-size:13.5px;font-weight:700;cursor:pointer;min-height:44px}
+.calcreset:hover{border-color:#8a8172;color:#fff}
+
 /* ---------- trust ---------- */
 .trustgrid{display:grid;gap:26px}
 @media(min-width:860px){.trustgrid{grid-template-columns:repeat(3,1fr);gap:40px}}
@@ -544,7 +554,9 @@ body.locked{overflow:hidden}
         <select class="sort" id="sort">
           <option value="default">기본순</option>
           <option value="low25">2.5mg 낮은 가격순</option>
+          <option value="high25">2.5mg 높은 가격순</option>
           <option value="low5">5mg 낮은 가격순</option>
+          <option value="high5">5mg 높은 가격순</option>
           <option value="recent">최근 확인순</option>
         </select>
       </div>
@@ -554,6 +566,35 @@ body.locked{overflow:hidden}
 
   <p class="resultcount" id="count" role="status"></p>
   <div id="clinicList"></div>
+</section>
+
+<!-- 왜 jaro인가 -->
+<section id="why">
+  <div class="sec-head">
+    <div>
+      <p class="sec-label">왜 jaro인가</p>
+      <h2>가장 싼 곳이 아니라,<br>갈 수 있는 곳을 고르게 합니다.</h2>
+    </div>
+    <p class="sub">가격표만으로는 일본행이 맞는지 판단할 수 없습니다. jaro는 가격 옆에 이용 조건과 확인일을 붙이고, 여행비까지 합쳐서 보여 주는 방식으로 비교합니다.</p>
+  </div>
+  <div class="whygrid">
+    <div class="whyitem">
+      <h3>가격과 조건을 한 목록에서</h3>
+      <p>상세 수록 클리닉의 2.5mg·5mg 가격과 관광객 진료, 한국어 지원, 수령 방식을 한 행에 나란히 놓고 비교합니다.</p>
+    </div>
+    <div class="whyitem">
+      <h3>모든 가격에 확인일 표시</h3>
+      <p>가격마다 출처와 확인일을 함께 붙입니다. 확인일이 오래된 정보는 숨기지 않고 ‘확인 필요’로 드러냅니다.</p>
+    </div>
+    <div class="whyitem">
+      <h3>도시별 가격 지형 제공</h3>
+      <p>후쿠오카 ¥14,300부터 시즈오카 ¥23,000까지, 도시별 중간값과 관광객 안내·한국어 지원 현황을 먼저 보여 줍니다.</p>
+    </div>
+    <div class="whyitem">
+      <h3>여행비까지 합산해 판단</h3>
+      <p>약값에 항공·숙박·교통을 더한 총비용과 한국 참고가를 계산기에서 나란히 비교할 수 있습니다.</p>
+    </div>
+  </div>
 </section>
 
 <!-- 오사카 비주얼 브레이크 -->
@@ -685,6 +726,7 @@ body.locked{overflow:hidden}
           <div class="field"><label for="cFee">진료비·수수료 (원)</label><input type="number" id="cFee" min="0" step="1000" placeholder="아는 만큼 입력" inputmode="numeric"></div>
         </div>
         <p class="calcnote">약값은 수집 데이터의 중간값 기준 추정치입니다 — 2.5mg은 목적지 도시별 중간값, 5mg·7.5mg은 전체 중간값(각 ¥27,500 · ¥36,300)을 사용합니다. 12펜은 4펜 가격의 3배로 단순 환산합니다. 환율은 100엔 = 850원으로 계산합니다. 실제 가격은 클리닉과 진료 결과에 따라 달라집니다.</p>
+        <button type="button" class="calcreset" id="calcReset">입력 초기화</button>
       </div>
       <div class="calcresult" aria-live="polite">
         <h3>예상 비용 <span class="esttag">추정</span></h3>
@@ -925,7 +967,7 @@ body.locked{overflow:hidden}
     <a href="#clinics">병원 찾기</a><a href="#landscape">가격 비교</a><a href="#calc">여행 비용</a><a href="#faq">이용 가이드</a><a href="#trust">정보 기준</a><a href="#safety">의료정보 안내</a><a href="#support">문의</a>
   </div>
   <p><strong>출처</strong> · beompick.com/japan-mounjaro-price (2026-11-14 확인) · hamagun.com/1192 (2026-11-22 확인) · seikeitimes.com 마운자로 온라인 비교 (2026-11-28 확인) · wellnest-clinic.jp · okazaki-gbc.com/ko/price · fontana-clinic.jp/kr-mounjaro · commons-dc.jp (2026-10-06 확인) · kr.slim-clinic.beauty (2026-12-01) · SUSHIJARO 2026-12 리포트 (2026-11-30 확인) · Threads 한국인 후기 (2026-11-18~12-01)</p>
-  <p>가격은 공식 사이트를 우선으로 확인하며, 비교 리포트·검색 요약 기반 정보는 각 항목의 출처에 표기합니다. 가격은 진료 후 최종 결정됩니다. 이 페이지는 정보 제공 목적이며 의약품 판매·구매대행·수령대행을 하지 않습니다. 인프라(GitHub·Cloudflare·Supabase) 연결은 추후 진행 예정입니다.</p>
+  <p>가격은 공식 사이트를 우선으로 확인하며, 비교 리포트·검색 요약 기반 정보는 각 항목의 출처에 표기합니다. 가격은 진료 후 최종 결정됩니다. 이 페이지는 정보 제공 목적이며 의약품 판매·구매대행·수령대행을 하지 않습니다.</p>
   <p>도시·공항 사진(하카타역 · 텐진 · 난바 · 시부야 · 나고야역 · 후쿠오카공항)은 목적지 안내용 실제 사진이며, 특정 클리닉이나 진료 장면을 나타내지 않습니다.</p>
   <p>마지막 업데이트: 2026-12-01 데이터 기준</p>
 </footer>
@@ -1099,7 +1141,9 @@ function render(){
   var sort=document.getElementById("sort").value;
   var list=CLINICS.slice();
   if(sort==="low25") list.sort(function(a,b){return (a.p25==null?1e9:a.p25)-(b.p25==null?1e9:b.p25)});
+  if(sort==="high25") list.sort(function(a,b){return (b.p25==null?-1:b.p25)-(a.p25==null?-1:a.p25)});
   if(sort==="low5") list.sort(function(a,b){return (a.p5==null?1e9:a.p5)-(b.p5==null?1e9:b.p5)});
+  if(sort==="high5") list.sort(function(a,b){return (b.p5==null?-1:b.p5)-(a.p5==null?-1:a.p5)});
   if(sort==="recent") list.sort(function(a,b){var da=checkedDate(a),db=checkedDate(b);return (db?db.getTime():0)-(da?da.getTime():0)});
   var activeConds=Object.keys(conds).filter(function(k){return conds[k]});
   function pass(c){
@@ -1293,6 +1337,13 @@ function calc(){
 ["cCity","cDose","cQty","cAir","cStay","cTrans","cFee"].forEach(function(id){
   document.getElementById(id).addEventListener("input",calc);
   document.getElementById(id).addEventListener("change",calc);
+});
+document.getElementById("calcReset").addEventListener("click",function(){
+  document.getElementById("cCity").value="fukuoka";
+  document.getElementById("cDose").value="25";
+  document.getElementById("cQty").value="4";
+  ["cAir","cStay","cTrans","cFee"].forEach(function(id){document.getElementById(id).value=""});
+  calc();
 });
 calc();
 </script>
