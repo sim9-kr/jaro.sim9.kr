@@ -1,0 +1,12 @@
+{
+  "site": "jaro.sim9.kr",
+  "checked_at": "2026-12-02T12:35:54.921086+00:00",
+  "snapshot_date": "2026-12-01",
+  "supabase": "not_configured",
+  "verified_price_rows": 0,
+  "latest_verified_at": null,
+  "clinics_with_source_url": 0,
+  "clinics_without_source_url": 0,
+  "gemini": "skipped_no_key",
+  "note": "가격은 Supabase 검증 행만 사용한다. 새 검증 행이 없으면 2026-12-01 스냅샷이 최신이다."
+}
