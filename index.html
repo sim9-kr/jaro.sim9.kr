@@ -735,7 +735,7 @@ body.locked{overflow:hidden}
       <p class="aistat" id="sbStat" role="status"></p>
     </div>
     <div class="conn-sec">
-      <p>봇 답글 Worker URL을 입력하면 글·답글 작성 시 그 주소로 Gemini 답글을 요청합니다. URL이 없거나 요청에 실패하면 아래 Gemini 키, 그것도 없으면 저장된 클리닉 데이터 기반 안내 답글로 이어집니다.</p>
+      <p>사이트에는 기본 Worker URL이 들어 있어 모든 방문자가 봇 답글을 Worker로 요청합니다. 운영자가 다른 Worker URL을 입력하면 그 주소가 우선 적용되고, 삭제하면 기본 Worker URL로 돌아갑니다. 요청에 실패하면 아래 Gemini 키, 그것도 없으면 저장된 클리닉 데이터 기반 안내 답글로 이어집니다.</p>
       <div class="airow">
         <input type="url" id="workerUrl" placeholder="봇 답글 Worker URL (https://…)" autocomplete="off" aria-label="봇 답글 Worker URL">
         <button type="button" id="workerSave">저장</button>
@@ -1249,6 +1249,8 @@ storeLoad();
 /* ---------- Supabase 공유 피드 ---------- */
 var SB_URL_DEFAULT="https://vxthhdcyttrzbqwequhn.supabase.co";
 var SB_KEY_DEFAULT="sb_publishable_X5nexsbZmzMeXGBEQubSSw_VRudkRE8";
+var WORKER_URL_DEFAULT="https://jaro-bot-reply.sim9-kr.workers.dev";
+function effWorkerUrl(){ return MEMSTORE.workerUrl||WORKER_URL_DEFAULT; }
 var sbClient=null;
 var REMOTE={mode:"local",posts:null};
 function sbKey(){ return MEMSTORE.sbkey||SB_KEY_DEFAULT; }
@@ -1745,7 +1747,7 @@ function geminiAnswer(per,text,post,key){
   }).catch(function(){ return null; });
 }
 function workerAnswer(per,text,post){
-  return fetch(MEMSTORE.workerUrl,{
+  return fetch(effWorkerUrl(),{
     method:"POST",headers:{"Content-Type":"application/json"},
     body:JSON.stringify({
       persona:{id:per.id,name:per.name,mbti:per.mbti,bio:per.bio},
@@ -1765,7 +1767,7 @@ function workerAnswer(per,text,post){
 }
 function botAnswer(per,text,post){
   var chain=Promise.resolve(null);
-  if(MEMSTORE.workerUrl) chain=chain.then(function(){ return workerAnswer(per,text,post); });
+  if(effWorkerUrl()) chain=chain.then(function(){ return workerAnswer(per,text,post); });
   if(MEMSTORE.gemkey) chain=chain.then(function(t){ return t||geminiAnswer(per,text,post,MEMSTORE.gemkey); });
   return chain.then(function(t){ return t||localAnswer(per,text); });
 }
@@ -1837,7 +1839,7 @@ function scheduleBotReply(postId,userText){
   var wStat=document.getElementById("workerStat");
   var wInput=document.getElementById("workerUrl");
   function showWorker(){
-    wStat.textContent=MEMSTORE.workerUrl?("Worker URL이 저장되어 있어요: "+MEMSTORE.workerUrl):"저장된 Worker URL이 없어요. Gemini 키 또는 데이터 기반 안내 답글이 달립니다.";
+    wStat.textContent=MEMSTORE.workerUrl?("입력한 Worker URL이 저장되어 있어요: "+MEMSTORE.workerUrl):("기본 Worker URL을 사용하고 있어요: "+WORKER_URL_DEFAULT);
     wInput.value=MEMSTORE.workerUrl||"";
   }
   showWorker();
