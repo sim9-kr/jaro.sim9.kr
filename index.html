@@ -723,7 +723,7 @@ body.locked{overflow:hidden}
   <div class="sheet connconfig">
     <div class="closebar"><div><h3 id="connTitle">연결 설정</h3><div class="loc">운영자용 설정입니다. 입력한 값은 이 브라우저에만 저장됩니다.</div></div><button type="button" class="iconbtn" id="connClose" aria-label="닫기">×</button></div>
     <div class="conn-sec">
-      <p>Supabase anon 키를 입력하면 글·답글·신고가 모든 방문자에게 공유되는 피드에 저장됩니다. 키가 없거나 연결에 실패하면 기존처럼 이 브라우저에만 저장됩니다. 키는 이 브라우저에만 저장되고 코드에 포함되지 않습니다.</p>
+      <p>사이트에는 기본 공개 키가 들어 있어 모든 방문자가 공유 피드에 연결됩니다. 운영자가 다른 anon 키를 입력하면 그 키가 우선 적용되고, 삭제하면 기본 공개 키로 돌아갑니다. 입력한 키는 이 브라우저에만 저장됩니다. 연결에 실패하면 기존처럼 이 브라우저에만 저장됩니다.</p>
       <div class="airow">
         <input type="text" id="sbUrl" value="https://vxthhdcyttrzbqwequhn.supabase.co" aria-label="Supabase URL">
       </div>
@@ -1248,13 +1248,15 @@ storeLoad();
 
 /* ---------- Supabase 공유 피드 ---------- */
 var SB_URL_DEFAULT="https://vxthhdcyttrzbqwequhn.supabase.co";
+var SB_KEY_DEFAULT="sb_publishable_X5nexsbZmzMeXGBEQubSSw_VRudkRE8";
 var sbClient=null;
 var REMOTE={mode:"local",posts:null};
-function sbConfigured(){ return !!(MEMSTORE.sbkey&&window.supabase&&window.supabase.createClient); }
+function sbKey(){ return MEMSTORE.sbkey||SB_KEY_DEFAULT; }
+function sbConfigured(){ return !!(sbKey()&&window.supabase&&window.supabase.createClient); }
 function sbInit(){
   sbClient=null;
   if(!sbConfigured()) return false;
-  try{ sbClient=window.supabase.createClient(SB_URL_DEFAULT,MEMSTORE.sbkey); return true; }
+  try{ sbClient=window.supabase.createClient(SB_URL_DEFAULT,sbKey()); return true; }
   catch(e){ sbClient=null; return false; }
 }
 function updateModeNote(){
@@ -1329,7 +1331,7 @@ function sbSeed(){
 function sbConnect(){
   if(!sbInit()){
     REMOTE.mode="local"; REMOTE.posts=null; updateModeNote();
-    setSbStat(MEMSTORE.sbkey?"Supabase 클라이언트를 불러오지 못했어요. 이 브라우저 저장으로 동작합니다.":"저장된 anon 키가 없어요. 이 브라우저 저장으로 동작합니다.");
+    setSbStat("Supabase 클라이언트를 불러오지 못했어요. 이 브라우저 저장으로 동작합니다.");
     return;
   }
   setSbStat("Supabase에 연결 중이에요…");
@@ -1815,8 +1817,8 @@ function scheduleBotReply(postId,userText){
   var sbInput=document.getElementById("sbKey");
   function showSb(){
     if(REMOTE.mode==="remote") setSbStat("Supabase에 연결되어 있어요. 모든 방문자가 같은 피드를 봅니다.");
-    else if(MEMSTORE.sbkey) setSbStat("키가 저장되어 있어요. 연결을 다시 시도하려면 저장 버튼을 눌러 주세요.");
-    else setSbStat("저장된 anon 키가 없어요. 이 브라우저 저장으로 동작합니다.");
+    else if(MEMSTORE.sbkey) setSbStat("입력한 키가 저장되어 있어요. 연결을 다시 시도하려면 저장 버튼을 눌러 주세요.");
+    else setSbStat("기본 공개 키를 사용하고 있어요.");
     sbInput.value="";
   }
   showSb();
@@ -1828,7 +1830,9 @@ function scheduleBotReply(postId,userText){
   document.getElementById("sbDel").addEventListener("click",function(){
     MEMSTORE.sbkey=""; storeSave();
     REMOTE.mode="local"; REMOTE.posts=null; sbClient=null;
-    updateModeNote(); renderFeed(); showSb();
+    updateModeNote(); renderFeed();
+    setSbStat("저장된 키를 지웠어요. 기본 공개 키로 다시 연결합니다.");
+    sbConnect();
   });
   var wStat=document.getElementById("workerStat");
   var wInput=document.getElementById("workerUrl");
