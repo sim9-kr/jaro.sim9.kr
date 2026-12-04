@@ -9,7 +9,7 @@
 <link rel="icon" type="image/png" sizes="24x24" href="/favicon-24.png">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
 <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png">
-<link rel="apple-touch-icon" href="/favicon-48.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
 <title>jaro — 일본 마운자로 클리닉 비교</title>
 <meta name="description" content="일본 마운자로 클리닉의 가격, 관광객 진료 여부, 한국어 지원, 수령 방법과 정보 확인일을 한국어로 비교합니다.">
 <link rel="canonical" href="https://jaro.sim9.kr/">
@@ -44,31 +44,36 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:"Pretendard Vari
 a{color:var(--accent)}
 button{font-family:inherit}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
-.wrap{max-width:1160px;margin:0 auto;padding:0 24px}
-@media(max-width:480px){.wrap{padding:0 18px}}
+.wrap{width:min(1112px,100% - 32px);margin:0 auto}
 .num{font-variant-numeric:tabular-nums lining-nums}
 
 /* ---------- header ---------- */
 .sitehead{position:sticky;top:0;z-index:50;background:rgba(250,247,241,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
 .sitehead .in{max-width:1160px;margin:0 auto;padding:0 24px;height:58px;display:flex;align-items:center;gap:26px}
 @media(max-width:480px){.sitehead .in{padding:0 18px;gap:14px}}
-.wordmark{font-weight:800;font-size:21px;letter-spacing:-.04em;color:var(--ink);text-decoration:none;line-height:1}
+@media(max-width:390px){.sitehead .in{padding:0 16px;gap:10px}}
+.wordmark{flex:none;font-weight:800;font-size:21px;letter-spacing:-.04em;color:var(--ink);text-decoration:none;line-height:1}
 .wordmark i{font-style:normal;color:var(--accent)}
-.wordmark small{display:block;font-size:10.5px;font-weight:600;color:var(--faint);letter-spacing:.02em;margin-top:3px}
+.wordmark small{display:block;font-size:10.5px;font-weight:600;color:var(--faint);letter-spacing:.02em;margin-top:3px;white-space:nowrap}
+@media(max-width:390px){.wordmark small{display:none}}
 .wordmark svg{height:30px;width:auto;color:#111111;display:block}
 .sitehead nav{display:flex;gap:2px}
 .sitehead nav a{text-decoration:none;color:var(--ink2);font-size:14px;font-weight:600;padding:8px 11px;border-radius:var(--r-sm);white-space:nowrap}
 .sitehead nav a:hover{color:var(--ink);background:var(--paper2)}
-.sitehead .sp{flex:1}
+.sitehead .sp{flex:1;min-width:0}
 .headlink{font-size:13.5px;color:var(--ink2);text-decoration:none;font-weight:600;padding:8px 6px;white-space:nowrap}
 .headlink:hover{color:var(--ink)}
-.iconbtn-head{display:none;border:1px solid var(--line2);background:var(--paper);color:var(--ink);width:40px;height:40px;border-radius:var(--r-md);cursor:pointer;align-items:center;justify-content:center}
+.iconbtn-head{display:none;flex:none;border:1px solid var(--line2);background:var(--paper);color:var(--ink);width:40px;height:40px;border-radius:var(--r-md);cursor:pointer;align-items:center;justify-content:center}
 @media(max-width:900px){
   .sitehead nav{display:none}
   .sitehead nav.open{display:flex;position:absolute;top:58px;left:0;right:0;background:var(--paper);border-bottom:1px solid var(--line);flex-direction:column;padding:10px 18px 14px;gap:2px}
   .sitehead nav.open a{padding:11px 8px;font-size:15px}
   .iconbtn-head{display:inline-flex}
   .headlink.hide-m{display:none}
+  .authbtn-head{display:none}
+  .sitehead nav.open .authbtn-head{display:block;width:100%;text-align:left;background:transparent;border:0;border-radius:var(--r-sm);padding:11px 8px;font-size:15px;font-weight:600;min-height:44px}
+  .sitehead nav.open .authbtn-head:hover{background:var(--paper2)}
+  .sitehead nav.open #authBtn{border-top:1px solid var(--line);margin-top:8px;border-radius:0}
 }
 
 /* ---------- hero ---------- */
@@ -377,7 +382,7 @@ body.locked{overflow:hidden}
 
 
 /* ---------- 티어형 접근 (Tier 0 게스트 / Tier 1 기기 익명 / Tier 2 소셜 로그인 / Tier 3 검증) ---------- */
-.authbtn-head{border:1px solid var(--line2);background:var(--paper);color:var(--ink);border-radius:999px;padding:8px 14px;font-size:13px;font-weight:700;cursor:pointer;min-height:36px;white-space:nowrap}
+.authbtn-head{flex:none;border:1px solid var(--line2);background:var(--paper);color:var(--ink);border-radius:999px;padding:8px 14px;font-size:13px;font-weight:700;cursor:pointer;min-height:36px;white-space:nowrap}
 .authbtn-head:hover{border-color:var(--ink)}
 .provbadge{display:inline-flex;align-items:center;font-size:11px;font-weight:700;color:var(--accent-deep);background:var(--accent-soft);border-radius:999px;padding:2px 8px;white-space:nowrap}
 .verifiedbadge{display:inline-flex;align-items:center;font-size:11px;font-weight:700;color:var(--ok);background:var(--okbg);border-radius:999px;padding:2px 8px;white-space:nowrap}
@@ -1121,6 +1126,26 @@ navBtn.addEventListener("click",function(){
 document.querySelectorAll("#mainNav a").forEach(function(a){
   a.addEventListener("click",function(){document.getElementById("mainNav").classList.remove("open")});
 });
+/* ---------- 모바일 헤더: 900px 이하에서는 인증 버튼들을 햄버거 메뉴 안으로 이동 ---------- */
+function jaroPlaceHeadBtns(){
+  var nav=document.getElementById("mainNav");
+  var head=document.querySelector(".sitehead .in");
+  var auth=document.getElementById("authBtn");
+  var my=document.getElementById("myListBtn");
+  var search=document.getElementById("navSearchBtn");
+  if(!nav||!head||!auth||!my||!search) return;
+  if(window.matchMedia("(max-width:900px)").matches){
+    if(auth.parentNode!==nav) nav.appendChild(auth);
+    if(my.parentNode!==nav) nav.appendChild(my);
+  }else{
+    if(auth.parentNode!==head) head.insertBefore(auth,search);
+    if(my.parentNode!==head) head.insertBefore(my,search);
+  }
+}
+jaroPlaceHeadBtns();
+window.addEventListener("resize",jaroPlaceHeadBtns);
+document.getElementById("authBtn").addEventListener("click",function(){document.getElementById("mainNav").classList.remove("open");navBtn.setAttribute("aria-expanded","false")});
+document.getElementById("myListBtn").addEventListener("click",function(){document.getElementById("mainNav").classList.remove("open");navBtn.setAttribute("aria-expanded","false")});
 try{
   syncFilterUI();
   render();
