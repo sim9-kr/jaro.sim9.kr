@@ -232,6 +232,15 @@ select.sort{padding:9px 12px;border:1px solid var(--line2);border-radius:var(--r
 .vs .rrow.diff b{font-size:17px}
 .vs .pos{color:#8fd0a8}.vs .neg{color:#eec27a}
 .esttag{display:inline-block;font-size:11px;font-weight:800;background:#3a332a;color:#eec27a;border-radius:5px;padding:2px 7px;margin-left:6px;vertical-align:2px}
+.prep{margin-top:18px;border-top:1px dashed #4a443a;padding-top:16px}
+.prep-title{font-size:13px;font-weight:800;color:#f4efe6;letter-spacing:.02em;margin:0 0 6px}
+.prep-desc{font-size:13px;color:#b9b0a0;line-height:1.6;margin:0 0 10px}
+.prep-links{display:flex;flex-wrap:wrap;gap:8px}
+.prep-link{display:inline-flex;align-items:center;gap:6px;background:#26221d;border:1px solid #4a443a;color:#f4efe6;text-decoration:none;font-size:13.5px;font-weight:700;padding:9px 14px;border-radius:var(--r-md);min-height:40px}
+.prep-link:hover{border-color:#eec27a;color:#fff}
+.prep-note{font-size:11.5px;color:#a39a89;line-height:1.55;margin:10px 0 0}
+.comm-prep{font-size:13.5px;color:var(--ink2);line-height:1.65;margin:0 0 22px;max-width:760px}
+.comm-prep a{font-weight:700;text-decoration:underline;text-underline-offset:3px}
 
 /* ---------- trust ---------- */
 .trustgrid{display:grid;gap:26px}
@@ -522,6 +531,7 @@ body.locked{overflow:hidden}
     </div>
     <p class="sub">일본 마운자로에 대해 자유롭게 이야기해보세요. 커뮤니티 글은 의료 조언이 아니며, 처방과 용량은 진료 의사가 결정합니다.</p>
   </div>
+  <p class="comm-prep">여행을 준비 중이라면 일본에서 쓸 eSIM도 미리 챙겨보세요 — <a href="https://go.saily.site/aff_c?offer_id=101&aff_id=13907" target="_blank" rel="noopener">Saily eSIM</a> · <a href="https://sim9.kr/compare/?country=JP" target="_blank" rel="noopener">SIM9 일본 eSIM 비교</a></p>
   <div class="comm-wrap">
     <div class="composer" id="composer">
       <div class="comp-top">
@@ -586,6 +596,15 @@ body.locked{overflow:hidden}
           <div class="rrow"><span id="rKrLabel">한국 예상 비용 (한국 평균가)</span><b id="rKr" class="num">–</b></div>
           <div class="rrow diff"><span>예상 차액</span><b id="rDiff">–</b></div>
           <p class="calcnote" style="margin-top:8px">사용자가 입력한 여행비 기준의 예상치입니다. 한국 참고가는 평균 기준으로만 비교합니다: 2.5mg 4펜 평균 ₩296,911 (닥터나우 2026-11-12), 5mg 평균 참고가 없음, 7.5mg 참고가 없음.</p>
+        </div>
+        <div class="prep" aria-label="여행 준비">
+          <p class="prep-title">여행 준비</p>
+          <p class="prep-desc">일본 도착하자마자 데이터가 필요하다면 eSIM을 미리 준비해 두세요.</p>
+          <div class="prep-links">
+            <a class="prep-link" href="https://go.saily.site/aff_c?offer_id=101&aff_id=13907" target="_blank" rel="noopener">Saily eSIM</a>
+            <a class="prep-link" href="https://sim9.kr/compare/?country=JP" target="_blank" rel="noopener">SIM9 일본 eSIM 가격비교</a>
+          </div>
+          <p class="prep-note">일부 링크는 제휴 링크입니다. 구매 시 JARO에 수수료가 지급될 수 있습니다.</p>
         </div>
       </div>
     </div>
