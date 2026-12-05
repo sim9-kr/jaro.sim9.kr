@@ -36,6 +36,13 @@
   --ok:#2e6b4f; --okbg:#e7f0e9;
   --warn:#8a5d0d; --warnbg:#f8eed3; --warnline:#e3cf96;
   --r-lg:14px; --r-md:10px; --r-sm:6px;
+  /* 모바일 간격 토큰 (SIM9과 동일 명칭) */
+  --mobile-page-gutter:20px;
+  --mobile-section-spacing:72px;
+  --mobile-card-padding:20px;
+  --mobile-component-gap:24px;
+  --mobile-form-gap:16px;
+  --mobile-heading-gap:20px;
 }
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
@@ -440,6 +447,194 @@ body.locked{overflow:hidden}
   .bottomnav a svg{color:var(--faint)}
   .bottomnav a:active{color:var(--accent)}
   body{padding-bottom:58px}
+}
+
+/* ---------- 모바일 간격/레이아웃 오버홀 (≤768px) ----------
+   폭 계산 근거: *{box-sizing:border-box}, .wrap{width:min(1112px,100% - 32px)}에
+   자체 패딩 없음 → .wrap 폭 = 뷰포트 - 거터×2, 좌우 여백 = 거터와 동일.
+   거터: ≤360px → 16px, 361–390px → 20px, 391–768px → 24px.
+   데스크톱 규칙은 건드리지 않음 (이 블록은 전부 ≤768px 미디어쿼리 안). */
+@media(max-width:360px){:root{--mobile-page-gutter:16px}}
+@media(min-width:391px) and (max-width:768px){:root{--mobile-page-gutter:24px}}
+@media(max-width:768px){
+  /* 페이지 거터 — 헤더/히어로/카드/폼/푸터 공통 */
+  .wrap{width:calc(100% - 2 * var(--mobile-page-gutter))}
+  .sitehead .in{padding-left:var(--mobile-page-gutter);padding-right:var(--mobile-page-gutter)}
+  .sitehead nav.open{padding:12px var(--mobile-page-gutter) 16px}
+  .sitehead nav.open a{padding:12px 10px;min-height:44px}
+  .iconbtn-head{width:44px;height:44px}
+  .authbtn-head{min-height:44px}
+  .headlink{min-height:44px;display:inline-flex;align-items:center;padding:10px 8px}
+
+  /* 섹션/제목 간격 */
+  section{padding:var(--mobile-section-spacing) 0 0}
+  .sec-head{gap:12px;margin-bottom:var(--mobile-heading-gap)}
+  .sec-head h2{font-size:26px;line-height:1.3;word-break:keep-all;text-wrap:balance}
+  .sec-label{margin-bottom:10px}
+  .sec-head .sub{line-height:1.7}
+
+  /* 히어로 — 첫 화면 스캔 가능하게 (390px 폴드: 첫 스냅샷 링크가 하단 내비에 가려지지 않게
+     히어로·스냅샷 내부 간격 축소; 링크 min-height 44px·터치 영역 유지) */
+  .hero{padding:24px 0 0}
+  .hero-grid{gap:24px}
+  .hero h1{font-size:31px;line-height:1.3;margin-bottom:var(--mobile-heading-gap);word-break:keep-all;text-wrap:balance}
+  .hero-cta{margin-top:16px;gap:12px}
+  .snapshot{margin-top:20px;padding-top:12px}
+  .snap-head{margin-bottom:4px}
+  .snap{padding:12px 0}
+  .snap .meta{margin-top:6px}
+  .snap .golink{margin-top:6px;padding:8px 0;min-height:44px}
+  .decide{margin-top:32px;padding:var(--mobile-card-padding)}
+  .decide .dlabel{margin-bottom:14px}
+  .regionpick{gap:10px}
+  .destgrid{gap:12px}
+  .regionrow{gap:10px;margin-top:12px}
+  .searchrow{gap:12px;margin-top:16px}
+  .searchrow .sbox{padding:0 8px 0 16px}
+
+  /* 가격 풍경 — 가격/용량/병원명/조건 분리 */
+  .lrow{padding:16px 0;gap:16px}
+  .land-rest{line-height:1.7;padding:16px 0 0}
+  .source{margin-top:14px;line-height:1.65}
+  .regionhead{margin:40px 0 4px;padding-top:24px}
+  .regionnote{margin-top:12px}
+
+  /* 필터/검색 — 컨트롤 간 간격, 칩 터치 영역 */
+  .toolbar{padding:16px 0 14px}
+  .trow{gap:10px}
+  .trow.wrap2{margin-top:12px}
+  .chipbtn{min-height:44px;padding:10px 16px}
+  .sortwrap{gap:10px}
+  select.sort{min-height:44px;padding:10px 12px}
+  .activefilters{gap:8px;margin-top:12px}
+  .afchip{padding:8px 10px 8px 14px;min-height:36px}
+  .afchip button{padding:8px 10px;font-size:16px}
+  .resultcount{margin:24px 0 4px}
+  .showallwrap{padding:32px 0 12px}
+  .showallwrap p{margin-top:14px}
+
+  /* 클리닉 카드 — 이름/가격/신선도/조건을 별도 그룹으로 */
+  .crow{gap:var(--mobile-component-gap);padding:24px 0}
+  .crow .zlabel{margin-bottom:10px}
+  .crow h4{word-break:keep-all}
+  .crow .loc{margin-top:6px}
+  .crow .traits{margin-top:10px}
+  .pricepair{gap:20px}
+  .condlist li{padding:6px 0}
+  .freshbox .fstat{margin-top:8px}
+  .freshbox .fsrc{margin-top:10px}
+  .detailbtn{margin-top:14px;padding:10px 0;min-height:44px}
+  .trustline{margin-top:12px;gap:8px 16px}
+  .favbtn{min-height:44px}
+  .detail-actions{gap:12px;margin:20px 0 6px}
+  .networkblock{padding:24px 0}
+  .networkblock p{margin:8px 0}
+  .empty{padding:32px 20px}
+
+  /* 계산기 — 프로 앱 형태: 필드 1단, 높이 통일, 결과 분리 */
+  .calcband{padding:28px var(--mobile-card-padding)}
+  .calcgrid{gap:32px}
+  .calcband h3{font-size:17px;margin-bottom:var(--mobile-heading-gap)}
+  .fgrid{gap:var(--mobile-form-gap)}
+  .field label{margin-bottom:8px}
+  .field select,.field input{padding:12px 14px;min-height:48px}
+  .fxline{margin-bottom:14px}
+  .calcnote{margin-top:16px}
+  .calcreset{background:transparent;border:1px solid #4a443a;color:#f4efe6;border-radius:var(--r-md);padding:11px 18px;font-size:14px;font-weight:700;cursor:pointer;min-height:44px;margin-top:16px}
+  .calcresult{padding-top:24px}
+  .rrow{padding:10px 0}
+  .rrow.total{margin-top:16px;padding-top:20px}
+  .vs{margin-top:20px;padding-top:16px}
+  .prep{margin-top:20px;padding-top:20px}
+  .prep-desc{margin-bottom:12px}
+  .prep-links{gap:10px}
+  .prep-link{min-height:44px;padding:11px 16px}
+
+  /* 정보 기준 */
+  .trustgrid{gap:32px}
+  .trustitem{padding-top:16px}
+  .trustitem h3{font-size:17px;margin-bottom:10px}
+  .trustitem p{line-height:1.7}
+
+  /* FAQ/안내 — 빽빽한 텍스트 블록 해소 */
+  .faqitem button{padding:22px 2px;font-size:17px;min-height:44px}
+  .faqbody{padding-bottom:24px;line-height:1.7}
+  .faqbody ul{margin:8px 0}
+  .faqbody li{margin:8px 0}
+  .disclaimer{padding:var(--mobile-card-padding)}
+  .disclaimer h3{font-size:17px;margin-bottom:12px}
+  .disclaimer p{line-height:1.7}
+  .disclaimer ul{margin-top:12px}
+  .disclaimer li{margin:6px 0}
+  footer{margin-top:64px;padding:32px 0 48px}
+  .footlinks{gap:10px 20px;margin-bottom:20px}
+  .footlinks a{display:inline-flex;align-items:center;min-height:44px;padding:6px 2px}
+  footer p{margin:8px 0}
+
+  /* 커뮤니티 — 작성자/본문/액션 분리, 폼 여유 */
+  .comm-prep{margin-bottom:24px;line-height:1.7}
+  .composer{padding:var(--mobile-card-padding)}
+  .comp-top{margin-bottom:12px}
+  .comp-top input{min-height:44px;padding:11px 14px}
+  .composer textarea{min-height:80px;padding:8px 2px}
+  .comp-row{gap:10px;margin-top:12px}
+  .comp-row select{min-height:44px;padding:10px 12px}
+  .comp-tags{gap:8px}
+  .tchip{min-height:44px;padding:8px 14px}
+  .pwrow{margin-top:12px;gap:12px}
+  .pwrow input{min-height:44px;padding:11px 14px}
+  .comp-foot{margin-top:16px;gap:14px}
+  .comp-submit{min-height:48px}
+  .tagrow{margin:28px 0 10px;gap:8px}
+  .post{padding:24px 0;gap:14px}
+  .post-text{margin-top:8px}
+  .post-clinic{margin-top:12px;padding:10px 14px;min-height:44px}
+  .post-tags{margin-top:12px;gap:8px}
+  .post-actions{margin-top:12px;gap:20px}
+  .pact{padding:8px 0;min-height:44px}
+  .feedempty{padding:32px 20px}
+  .aiconfig{margin-top:32px;padding-top:20px}
+  .airow{gap:12px}
+  .airow input{min-height:44px;padding:12px 14px}
+  .replyitem{padding:18px 0}
+  .replyform textarea{min-height:80px;padding:14px}
+  .replyform .rf-foot{margin-top:12px}
+  .thread-note{margin-top:20px}
+  .storymini{padding:12px 0}
+
+  /* 상세 드로어 */
+  .sheet{padding:28px 20px calc(34px + env(safe-area-inset-bottom))}
+  .sheet h4{margin:28px 0 12px}
+  .iconbtn{width:44px;height:44px}
+  .sheetfresh{gap:10px 18px;padding:14px 0}
+  .pg{padding:12px 12px 12px 0}
+  .kv{gap:10px 14px}
+  .sheet .note{margin-top:26px;padding:14px}
+
+  /* 티어/인증 시트 */
+  .field-row{gap:12px;margin:12px 0}
+  .alertbox{padding:16px}
+  .mylist-row{padding:12px 0}
+  .managebox{padding:14px}
+
+  /* 하단 내비 — 세이프에어리어, 콘텐츠 가림 방지 */
+  .bottomnav a{padding:10px 2px calc(9px + env(safe-area-inset-bottom));min-height:48px}
+  body{padding-bottom:calc(58px + env(safe-area-inset-bottom))}
+
+  /* 눌림 상태 */
+  .rpick:active,.chipbtn:active,.tchip:active,.btn-primary:active,.btn-ghost:active,.showall:active,.prep-link:active{opacity:.85}
+}
+/* 390px 이하: 가격 쌍 간격 축소 (320px에서 두 가격 + 간격 = 206px < 288px) */
+@media(max-width:390px){
+  .pricepair{gap:16px}
+}
+/* 480px 이하: 계산기 필드 1단 (320px에서 2단이면 필드당 118px로 잘림) */
+@media(max-width:480px){
+  .fgrid{grid-template-columns:1fr}
+}
+/* 769–900px: 하단 내비가 보이는 구간도 세이프에어리어 반영 */
+@media(max-width:900px){
+  body{padding-bottom:calc(58px + env(safe-area-inset-bottom))}
 }
 </style>
 </head>
