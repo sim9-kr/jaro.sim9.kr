@@ -1,8 +1,8 @@
 {
   "site": "jaro.sim9.kr",
-  "checked_at": "2026-12-09T13:55:20.236984+00:00",
+  "checked_at": "2026-12-10T00:08:45.255514+00:00",
   "snapshot_date": "2026-12-01",
-  "supabase": "not_configured",
+  "supabase": "ok",
   "verified_price_rows": 0,
   "latest_verified_at": null,
   "clinics_with_source_url": 0,
