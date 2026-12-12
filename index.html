@@ -865,7 +865,7 @@ body.locked{overflow:hidden}
       <p class="sec-label">정보 기준</p>
       <h2>정보 기준</h2>
     </div>
-    <p class="sub">가격 확인 2026.12.04 · 관광객 진료 정책 확인 2026.11.30 기준.</p>
+    <p class="sub">가격 확인 <span id="priceCheckedDate">2026.12.12</span> · 관광객 진료 정책 확인 2026.12.12 기준.</p>
   </div>
   <div class="trustgrid">
     <div class="trustitem">
@@ -893,6 +893,14 @@ body.locked{overflow:hidden}
     <p class="sub">반입 규정과 보관·주의사항입니다. 규정은 바뀔 수 있으니 출국 전 최신 안내를 다시 확인하세요.</p>
   </div>
   <div class="faq" id="faqList">
+    <div class="faqitem">
+      <button type="button" aria-expanded="false">최근 정책 변동이 있나요? (2026.12.12 확인)<span class="pm-sign" aria-hidden="true">+</span></button>
+      <div class="faqbody"><ul>
+        <li>일본 후생노동성이 12월 3일 물류업체 히어링을 했고, 전국 의료기관에서 대마도행 화물이 확인됐습니다. 다만 새 규제나 처방 상한이 나온 건 아닙니다.</li>
+        <li>일본 일라이릴리는 일본 내 당뇨 환자 공급 차질 가능성을 경고했습니다. 재고와 처방 조건이 클리닉마다 달라질 수 있으니 예약 시 확인하세요.</li>
+        <li>스마루나는 12월 4일부터 신규 처방을 중단했습니다.</li>
+      </ul></div>
+    </div>
     <div class="faqitem">
       <button type="button" aria-expanded="false">한국으로 가져올 수 있나요?<span class="pm-sign" aria-hidden="true">+</span></button>
       <div class="faqbody"><ul>
@@ -972,10 +980,10 @@ body.locked{overflow:hidden}
   <div class="footlinks">
     <a href="#clinics">가격</a><a href="#community">커뮤니티</a><a href="#calc">여행</a><a href="#faq">이용 안내</a><a href="#trust">정보 기준</a><a href="#safety">의료정보 안내</a>
   </div>
-  <p><strong>출처</strong> · beompick.com/japan-mounjaro-price (2026-11-14 확인) · hamagun.com/1192 (2026-11-22 확인) · seikeitimes.com 마운자로 온라인 비교 (2026-11-28 확인) · wellnest-clinic.jp · okazaki-gbc.com/ko/price · fontana-clinic.jp/kr-mounjaro · commons-dc.jp (2026-10-06 확인) · kr.slim-clinic.beauty (2026-12-01) · SUSHIJARO 2026-12 리포트 (2026-11-30 확인) · Threads 한국인 후기 (2026-11-18~12-01) · clinic.dmm.com/news/20261202 (2026-12-04 확인)</p>
+  <p><strong>출처</strong> · beompick.com/japan-mounjaro-price (2026-11-14 확인) · hamagun.com/1192 (2026-11-22 확인) · seikeitimes.com 마운자로 온라인 비교 (2026-11-28 확인) · wellnest-clinic.jp · okazaki-gbc.com/ko/price · fontana-clinic.jp/kr-mounjaro · commons-dc.jp (2026-10-06 확인) · kr.slim-clinic.beauty (2026-12-01) · SUSHIJARO 2026-12 리포트 (2026-11-30 확인) · Threads 한국인 후기 (2026-11-18~12-01) · clinic.dmm.com/news/20261202 (2026-12-04 확인) · 주간 스팟체크 on-clinic.jp · seikeitimes.com · hiro-clinic.or.jp · nikkei.com (2026-12-12 확인)</p>
   <p>가격은 공식 사이트를 우선으로 확인하며, 비교 리포트·검색 요약 기반 정보는 각 항목의 출처에 표기합니다. 가격은 진료 후 최종 결정됩니다. 이 페이지는 정보 제공 목적이며 의약품 판매·구매대행·수령대행을 하지 않습니다.</p>
   <p>도시 사진(하카타역 · 텐진 · 오사카 · 도쿄 · 나고야)은 목적지 안내용 실제 사진이며, 특정 클리닉을 나타내지 않습니다.</p>
-  <p>마지막 업데이트: 2026-12-04 데이터 기준</p>
+  <p>마지막 업데이트: <span id="dataBasisDate">2026-12-12</span> 데이터 기준</p>
 </footer>
 </div>
 
@@ -2665,6 +2673,21 @@ function scheduleBotReply(postId,userText){
   },1300+Math.floor(Math.random()*1100));
 }
 
+</script>
+<script>
+/* 확인일 자동 갱신: 매일 자동 체크(last_checked.json)의 checked_at 날짜를 표시한다 */
+(function(){
+  fetch("/data/last_checked.json",{cache:"no-store"}).then(function(r){return r.json();}).then(function(d){
+    if(!d||!d.checked_at) return;
+    var t=new Date(d.checked_at);
+    if(isNaN(t)) return;
+    var k=new Date(t.getTime()+9*60*60*1000);
+    var y=k.getUTCFullYear(), m=("0"+(k.getUTCMonth()+1)).slice(-2), dd=("0"+k.getUTCDate()).slice(-2);
+    var dot=y+"."+m+"."+dd, dash=y+"-"+m+"-"+dd;
+    var a=document.getElementById("priceCheckedDate"); if(a) a.textContent=dot;
+    var b=document.getElementById("dataBasisDate"); if(b) b.textContent=dash;
+  }).catch(function(){});
+})();
 </script>
 </body>
 </html>
