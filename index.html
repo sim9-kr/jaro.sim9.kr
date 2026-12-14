@@ -829,6 +829,8 @@ body.locked{overflow:hidden}
       <p class="comp-err hidden" id="compErr" role="alert"></p>
       </div>
     </div>
+    <p class="comp-note hidden" id="commLocalNote" role="status" style="margin:14px 0 0">연결이 불안정해 이 브라우저에만 임시 저장됩니다. 다른 기기에서는 보이지 않습니다.</p>
+    <p class="comp-err hidden" id="commHashNote" role="alert">삭제됐거나 없는 글입니다.</p>
 
     <div class="tagrow" id="commFilters" role="group" aria-label="주제 필터"></div>
     <div class="feedbar">
@@ -1609,6 +1611,14 @@ var PERSONAS=[
  {id:"nayeon",name:"나연",mbti:"ESFJ",color:"#8a6d3b",style:"list",bio:"유용한 정보 모아서 공유하는 중",open:["제가 모아둔 정보로 말씀드리면요,","이건 많이들 물어보시더라고요."],close:["도움이 되면 좋겠어요.","필요하면 병원별로도 정리해 드릴게요."]}
 ];
 function personaById(id){ for(var i=0;i<PERSONAS.length;i++) if(PERSONAS[i].id===id) return PERSONAS[i]; return null; }
+/* 봇 페르소나·운영 주체를 사칭하는 닉네임 차단 (공백 제거·대소문자 무시) */
+var RESERVED_NICKS=["운영자","관리자","자동안내","jaro","sim9"];
+function jaroIsReservedNick(name){
+  var n=String(name||"").replace(/\s+/g,"").toLowerCase();
+  if(!n) return false;
+  for(var i=0;i<PERSONAS.length;i++) if(PERSONAS[i].name.replace(/\s+/g,"").toLowerCase()===n) return true;
+  return RESERVED_NICKS.indexOf(n)>-1;
+}
 var SEED_POSTS=[
  {id:"s1",pid:"seoyeon",ts:Date.parse("2026-12-02T09:12:00+09:00"),tags:["가격","후쿠오카","오사카","도쿄"],clinic:null,
   text:"도시별 2.5mg 4펜 중간값, 표로 정리해 봤어요.\n후쿠오카 ¥14,300 · 나고야 ¥14,300 · 도쿄 ¥15,158 · 오사카 ¥15,800\n히로시마 ¥12,000 · 삿포로 ¥13,000으로 낮은데, 두 도시는 수록 곳수가 적어서(히로시마 4곳) 표본 차이는 감안해야 해요. 중간값 기준일은 2026-11-30 확인 리포트예요.",
@@ -1666,6 +1676,7 @@ var WORKER_URL_DEFAULT="https://jaro-bot-reply.sim9-kr.workers.dev";
 function effWorkerUrl(){ return WORKER_URL_DEFAULT; }
 var sbClient=null;
 var REMOTE={mode:"local",posts:null};
+var commFeedSettled=false; /* 원격 조회 결과가 확정됐는지 (해시 링크의 글 없음 판단용) */
 function sbKey(){ return SB_KEY_DEFAULT; }
 function sbConfigured(){ return !!(sbKey()&&window.supabase&&window.supabase.createClient); }
 function sbInit(){
@@ -1675,11 +1686,15 @@ function sbInit(){
   catch(e){ sbClient=null; return false; }
 }
 function updateModeNote(){
+  commFeedSettled=true;
+  var local=REMOTE.mode!=="remote";
   var el=document.getElementById("commModeNote");
-  if(!el) return;
-  el.textContent=(REMOTE.mode==="remote")
-    ?"글과 답글은 모든 방문자에게 공개됩니다."
-    :"연결이 불안정해 이 브라우저에만 임시 저장됩니다. 다른 기기에서는 보이지 않습니다.";
+  if(el) el.textContent=local
+    ?"연결이 불안정해 이 브라우저에만 임시 저장됩니다. 다른 기기에서는 보이지 않습니다."
+    :"글과 답글은 모든 방문자에게 공개됩니다.";
+  /* 접힌 작성 폼 안 안내만으로는 안 보이므로, 로컬 모드일 때 피드 상단에도 같은 안내를 띄운다 */
+  var top=document.getElementById("commLocalNote");
+  if(top) top.classList.toggle("hidden",!local);
 }
 function regionOfClinic(name){
   if(!name) return null;
@@ -1687,18 +1702,18 @@ function regionOfClinic(name){
   return null;
 }
 function sbRowToPost(row,replies){
-  return {id:row.id,pid:row.persona_id||(row.author_kind==="user"?"me":null),name:row.author_name||"",text:row.body||"",tags:row.tags||[],clinic:row.clinic_name||null,ts:Date.parse(row.created_at)||Date.now(),replies:replies||[],provider:row.provider||null,anon_id:row.anon_id||null,user_id:row.user_id||null};
+  return {id:row.id,pid:row.persona_id||(row.author_kind==="user"?"me":null),name:row.author_name||"",text:row.body||"",tags:row.tags||[],clinic:row.clinic_name||null,ts:Date.parse(row.created_at)||Date.now(),replies:replies||[],provider:row.provider||null,user_id:row.user_id||null};
 }
 function sbRowToReply(row){
   return {rid:row.id,pid:row.persona_id||(row.author_kind==="user"?"me":null),name:row.author_name||"",text:row.body||"",ts:Date.parse(row.created_at)||Date.now(),provider:row.provider||null,user_id:row.user_id||null};
 }
 function sbFetchAll(){
   /* password_hash가 클라이언트로 내려오지 않도록 필요한 컬럼만 조회한다 */
-  var postCols="id,author_name,author_kind,persona_id,body,tags,clinic_name,region,created_at,is_bot,is_pinned,provider,user_id,anon_id";
+  var postCols="id,author_name,author_kind,persona_id,body,tags,clinic_name,region,created_at,is_bot,is_pinned,provider,user_id";
   return sbClient.from("jaro_posts").select(postCols).order("created_at",{ascending:false})
   .then(function(res){
     if(res.error){
-      /* provider/user_id/anon_id 컬럼이 없는 DB에서는 기본 컬럼만으로 다시 조회한다 */
+      /* provider/user_id 컬럼이 없는 DB에서는 기본 컬럼만으로 다시 조회한다 */
       return sbClient.from("jaro_posts").select("id,author_name,author_kind,persona_id,body,tags,clinic_name,region,created_at,is_bot,is_pinned").order("created_at",{ascending:false});
     }
     return res;
@@ -1756,7 +1771,7 @@ function sbInsertPost(post){
     return sbClient.from("jaro_posts").insert(row).select("id,author_name,author_kind,persona_id,body,tags,clinic_name,created_at").single().then(function(res){
       if(res.error) throw res.error;
       var np=sbRowToPost(res.data,[]);
-      np.provider=post.provider||null; np.anon_id=post.anon_id||null; np.user_id=post.user_id||null;
+      np.provider=post.provider||null; np.user_id=post.user_id||null;
       REMOTE.posts.unshift(np);
       return np;
     });
@@ -1781,11 +1796,31 @@ function sbInsertReply(postId,reply){
   /* password_hash 컬럼 적용 전 DB에서는 실패하므로, 그 경우 기본 컬럼만으로 다시 시도한다 */
   return doInsert(full).catch(function(){ return doInsert(base); });
 }
-function doReport(postId,replyRowId,uiKey){
-  MEMSTORE.reports[uiKey]=true; storeSave();
-  if(REMOTE.mode==="remote"&&sbClient){
-    sbClient.from("jaro_reports").insert({post_id:postId,reply_id:replyRowId||null,reason:"이용자 신고"}).then(function(){},function(){});
+function showThreadReportErr(btn,msg){
+  var old=document.getElementById("threadReportErr"); if(old) old.remove();
+  var el=document.createElement("p");
+  el.id="threadReportErr"; el.className="comp-err"; el.setAttribute("role","alert"); el.textContent=msg;
+  var row=btn.closest?btn.closest(".post-actions"):null;
+  if(row&&row.parentNode) row.parentNode.insertBefore(el,row.nextSibling);
+  else if(btn.parentNode) btn.parentNode.appendChild(el);
+}
+function doReport(postId,replyRowId,uiKey,btn){
+  function fail(msg){
+    if(btn){ btn.disabled=false; showThreadReportErr(btn,msg); }
   }
+  /* 로컬 글·로컬 답글(uuid 아님)은 서버 신고 대상이 아니다. 접수된 것처럼 표시하지 않는다. */
+  if(REMOTE.mode!=="remote"||!sbClient||!isUuidId(postId)||(uiKey!==postId&&!isUuidId(replyRowId))){
+    fail("이 기기에만 저장된 내용이라 서버로 신고할 수 없어요.");
+    return;
+  }
+  if(btn) btn.disabled=true;
+  sbClient.from("jaro_reports").insert({post_id:postId,reply_id:replyRowId||null,reason:"이용자 신고"}).then(function(res){
+    if(res.error){ fail("신고 접수에 실패했어요."); return; }
+    /* 서버 접수 성공을 확인한 뒤에만 접수됨으로 표시한다 */
+    MEMSTORE.reports[uiKey]=true; storeSave();
+    if(typeof renderThread==="function") renderThread();
+    renderFeed();
+  }).catch(function(){ fail("신고 접수에 실패했어요."); });
 }
 
 function authorColor(p){
@@ -1834,16 +1869,13 @@ function addReplyLocal(postId,reply){
   MEMSTORE.seedReplies[postId].push(reply); storeSave();
 }
 function addReplyTo(postId,reply){
-  if(REMOTE.mode==="remote"&&sbClient){
-    return sbInsertReply(postId,reply).catch(function(){
-      /* 원격 저장 실패 시 이 브라우저에라도 남긴다. 해시는 로컬 등록에만 두고 답글 객체에는 남기지 않는다. */
-      delete reply.password_hash;
-      if(REMOTE.posts) for(var i=0;i<REMOTE.posts.length;i++) if(REMOTE.posts[i].id===postId){ REMOTE.posts[i].replies.push(reply); break; }
-    });
+  if(REMOTE.mode==="remote"&&sbClient&&isUuidId(postId)){
+    /* 원격 저장 실패를 로컬 저장으로 조용히 넘기지 않는다. 실패는 호출 쪽에서 본문 유지+안내로 처리한다. */
+    return sbInsertReply(postId,reply);
   }
   delete reply.password_hash;
   addReplyLocal(postId,reply);
-  return Promise.resolve();
+  return Promise.resolve(reply);
 }
 function postMatchesTag(p,tag){
   if(tag==="all") return true;
@@ -2064,13 +2096,16 @@ var compTags={};
   nameInput.addEventListener("input",function(){ MEMSTORE.nick=nameInput.value.trim(); storeSave(); syncMyAvatar(); });
   syncMyAvatar();
   document.getElementById("postSubmit").addEventListener("click",function(){
+    var submitBtn=document.getElementById("postSubmit");
+    if(submitBtn.disabled) return;
     var err=document.getElementById("compErr");
     var text=document.getElementById("cText").value.trim();
     if(!text){ err.textContent="이야기를 입력해 주세요."; err.classList.remove("hidden"); document.getElementById("cText").focus(); return; }
+    if(typeof jaroIsReservedNick==="function"&&jaroIsReservedNick(nameInput.value)){ err.textContent="사용할 수 없는 닉네임입니다."; err.classList.remove("hidden"); nameInput.focus(); return; }
     var pwEl=document.getElementById("cPw");
     var pw=pwEl?pwEl.value:"";
     if(pw&&pw.length<4){ err.textContent="글 비밀번호는 4자 이상으로 정해 주세요. 비워 두면 비밀번호 없이 작성됩니다."; err.classList.remove("hidden"); if(pwEl) pwEl.focus(); return; }
-    if(typeof jaroCheckPostRate==="function"&&!jaroCheckPostRate(err)) return;
+    if(typeof jaroCheckPostRate==="function"&&!jaroCheckPostRate(err,"post")) return;
     err.classList.add("hidden");
     var name=nameInput.value.trim()||"익명 이용자";
     MEMSTORE.nick=nameInput.value.trim(); storeSave();
@@ -2078,24 +2113,38 @@ var compTags={};
     var clinic=sel.value||null;
     var post={id:"u"+Date.now(),pid:"me",name:name,text:text,tags:tags,clinic:clinic,ts:Date.now(),replies:[],anon_id:(typeof jaroDeviceId==="function"?jaroDeviceId():null),provider:(typeof JARO_AUTH!=="undefined"&&JARO_AUTH.provider)||null,user_id:(typeof JARO_AUTH!=="undefined"&&JARO_AUTH.user?JARO_AUTH.user.id:null),verified:(typeof JARO_AUTH!=="undefined"?!!JARO_AUTH.verified:false)};
     function registerMyPost(savedId,hash){ try{ var m=jaroMyPosts(); m[savedId]={hash:hash||null,anon_id:post.anon_id,ts:Date.now()}; localStorage.setItem("jaro_my_posts_v1",JSON.stringify(m)); }catch(e){} }
-    document.getElementById("cText").value="";
-    compTags={}; ct.querySelectorAll("[data-ct]").forEach(function(b){b.classList.remove("active"); b.setAttribute("aria-pressed","false");});
-    sel.value="";
     function afterPost(saved){
+      /* 폼 비우기는 저장 성공 뒤에만 한다. 실패하면 본문이 그대로 남아야 한다. */
+      document.getElementById("cText").value="";
+      compTags={}; ct.querySelectorAll("[data-ct]").forEach(function(b){b.classList.remove("active"); b.setAttribute("aria-pressed","false");});
+      sel.value="";
+      if(pwEl) pwEl.value="";
+      submitBtn.disabled=false;
       closeComposer();
       if(commTag!=="all"&&!postMatchesTag(saved,commTag)){ commTag="all"; renderCommFilters(); }
       renderFeed();
       openThread(saved.id);
       scheduleBotReply(saved.id,text);
     }
+    function saveFailed(){
+      /* 조용히 로컬 저장으로 넘기지 않는다. 본문을 남기고 실패를 알린다. */
+      submitBtn.disabled=false;
+      openComposer(false);
+      err.textContent="저장에 실패했어요. 연결을 확인하고 다시 시도해 주세요.";
+      err.classList.remove("hidden");
+    }
     function savePost(){
+      submitBtn.disabled=true;
       if(REMOTE.mode==="remote"&&sbClient){
-        sbInsertPost(post).then(function(saved){ registerMyPost(saved.id,post.password_hash); if(pwEl) pwEl.value=""; afterPost(saved); }).catch(function(){
-          MEMSTORE.posts.unshift(post); storeSave(); registerMyPost(post.id,post.password_hash); if(pwEl) pwEl.value=""; afterPost(post);
-        });
+        sbInsertPost(post).then(function(saved){
+          registerMyPost(saved.id,post.password_hash);
+          if(typeof jaroMarkPostRate==="function") jaroMarkPostRate("post");
+          afterPost(saved);
+        }).catch(saveFailed);
       } else {
         MEMSTORE.posts.unshift(post); storeSave();
-        registerMyPost(post.id,post.password_hash); if(pwEl) pwEl.value="";
+        registerMyPost(post.id,post.password_hash);
+        if(typeof jaroMarkPostRate==="function") jaroMarkPostRate("post");
         afterPost(post);
       }
     }
@@ -2172,18 +2221,22 @@ function jaroSha256(str){
   }
   return Promise.resolve(null);
 }
-function jaroCheckPostRate(errEl){
+/* 글과 답글의 작성 제한은 따로 센다. 확인만 하고, 기록은 저장 성공 뒤에 남긴다(실패 시 바로 재시도 가능). */
+function jaroCheckPostRate(errEl,kind){
   try{
-    var last=parseInt(localStorage.getItem("jaro_last_post_ts")||"0",10);
+    var key=kind==="reply"?"jaro_last_reply_ts":"jaro_last_post_ts";
+    var last=parseInt(localStorage.getItem(key)||"0",10);
     var now=Date.now();
     if(now-last<10000){
       var wait=Math.ceil((10000-(now-last))/1000);
       if(errEl){ errEl.textContent="너무 자주 작성하고 있어요. "+wait+"초 뒤에 다시 시도해 주세요."; errEl.classList.remove("hidden"); }
       return false;
     }
-    localStorage.setItem("jaro_last_post_ts",String(now));
     return true;
   }catch(e){ return true; }
+}
+function jaroMarkPostRate(kind){
+  try{ localStorage.setItem(kind==="reply"?"jaro_last_reply_ts":"jaro_last_post_ts",String(Date.now())); }catch(e){}
 }
 function jaroProviderLabel(p){
   if(p==="kakao") return "카카오";
@@ -2281,14 +2334,14 @@ function jaroRenderAuthSheet(){
   if(JARO_AUTH.user&&!JARO_AUTH.isAnonymous){
     var u=JARO_AUTH.user, meta=u.user_metadata||{};
     var name=meta.full_name||meta.name||u.email||"로그인한 이용자";
-    h+='<p class="tier-note"><strong>'+esc(name)+'</strong> 님으로 로그인했어요. '+(JARO_AUTH.provider?'<span class="provbadge">'+esc(jaroProviderLabel(JARO_AUTH.provider))+' 로그인</span> ':"")+(JARO_AUTH.verified?'<span class="verifiedbadge">검증된 방문</span> ':"")+'로그인하면 찜·가격 알림·내 글이 기기 간에 동기화됩니다.</p>';
+    h+='<p class="tier-note"><strong>'+esc(name)+'</strong> 님으로 로그인했어요. '+(JARO_AUTH.provider?'<span class="provbadge">'+esc(jaroProviderLabel(JARO_AUTH.provider))+' 로그인</span> ':"")+(JARO_AUTH.verified?'<span class="verifiedbadge">검증된 방문</span> ':"")+'찜·가격 알림은 이 기기에 저장됩니다.</p>';
     h+='<div class="auth-btns"><button type="button" class="btn-primary" id="authMyListBtn">내 찜 목록 보기</button><button type="button" class="btn-ghost" id="authLogoutBtn">로그아웃</button></div>';
     h+='<div class="verifybox"><h4>검증된 방문 신청</h4><p class="tier-note">실제 방문을 증빙하면 글에 “검증된 방문” 배지가 붙습니다. 증빙(영수증 사진)은 파일 저장소가 아직 없어, 신청 뒤 운영자가 별도로 요청합니다.</p>'
       +'<div class="field-row"><label>병원 <select id="vClinic"></select></label><label>방문일 <input type="date" id="vDate"></label><label>용량 <select id="vDose"><option value="2.5mg">2.5mg</option><option value="5mg">5mg</option><option value="7.5mg">7.5mg</option><option value="10mg">10mg</option></select></label></div>'
       +'<button type="button" class="btn-primary" id="verifySubmitBtn">검증 신청하기</button><p class="comp-err hidden" id="verifyErr" role="alert"></p><p class="tier-note" id="verifyOk" style="display:none"></p></div>';
     h+='<p class="tier-note">로그아웃은 언제든 할 수 있습니다. 계정 완전 삭제 기능은 준비 중입니다.</p>';
   } else {
-    h+='<p class="tier-note">로그인하면 이 기기의 찜·가격 알림·내 글이 다른 기기에서도 이어집니다. <strong>로그인하지 않아도</strong> 가격 비교·글쓰기·계산기는 그대로 쓸 수 있어요.</p>';
+    h+='<p class="tier-note">찜·가격 알림은 이 기기에 저장됩니다. <strong>로그인하지 않아도</strong> 가격 비교·글쓰기·계산기는 그대로 쓸 수 있어요.</p>';
     h+='<div class="auth-btns"><button type="button" class="oauth-btn kakao" data-oauth="kakao">카카오로 계속하기</button><button type="button" class="oauth-btn google" data-oauth="google">Google로 계속하기</button><button type="button" class="oauth-btn apple" disabled>Apple로 계속하기 — 준비 중</button></div>';
     h+='<p class="comp-err hidden" id="authErr" role="alert"></p>';
     h+='<p class="tier-note">카카오·구글 로그인은 Supabase 제공자 활성화 뒤에 쓸 수 있습니다. 아직 준비 중이면 “아직 준비 중입니다”라고 알려 드립니다. 네이버 로그인은 코드에만 준비돼 있고, 이 화면에는 나오지 않습니다.</p>';
@@ -2450,7 +2503,7 @@ function jaroOpenAlertForm(clinicName){
     h+='<div class="field-row"><label>이메일 (알림 받을 주소) <input type="email" id="alertEmail" placeholder="you@example.com" autocomplete="email"></label></div>';
     h+='<p class="tier-note">로그인 없이 이메일로 신청할 수 있습니다. 신청은 접수되지만, 확인 메일 발송 기능은 준비 중이라 아직 메일이 가지 않습니다.</p>';
   } else {
-    h+='<p class="tier-note">로그인 상태라 알림은 계정에 저장되고, 기기 간에 동기화됩니다.</p>';
+    h+='<p class="tier-note">로그인 상태라 알림 신청이 계정과 함께 저장됩니다. 신청 목록은 이 기기에서 확인할 수 있어요.</p>';
   }
   h+='<button type="button" class="btn-primary" id="alertSubmitBtn">알림 신청하기</button><p class="comp-err hidden" id="alertErr" role="alert"></p><p class="tier-note" id="alertOk" style="display:none"></p>';
   box.innerHTML=h;
@@ -2493,7 +2546,7 @@ function jaroRenderMyList(){
   var favs=jaroFavsLoad();
   var recents=[]; try{ recents=JSON.parse(localStorage.getItem("jaro_recent_v1")||"[]"); }catch(e){}
   var alerts=jaroAlertsLoad();
-  var h='<div class="closebar"><div><h3 id="myListTitle">찜한 병원 · 최근 본 병원</h3><div class="loc">'+(JARO_AUTH.user&&!JARO_AUTH.isAnonymous?"로그인 상태 — 다른 기기에서도 이어집니다.":"이 기기에만 저장됩니다. 로그인하면 다른 기기에서도 이어져요.")+'</div></div><button type="button" class="iconbtn" id="myListClose" aria-label="닫기">×</button></div>';
+  var h='<div class="closebar"><div><h3 id="myListTitle">찜한 병원 · 최근 본 병원</h3><div class="loc">'+(JARO_AUTH.user&&!JARO_AUTH.isAnonymous?"로그인 상태입니다. 찜·최근 본 병원·알림은 이 기기에 저장됩니다.":"찜·최근 본 병원·알림은 이 기기에 저장됩니다.")+'</div></div><button type="button" class="iconbtn" id="myListClose" aria-label="닫기">×</button></div>';
   h+='<h4>찜한 병원 ('+favs.length+'곳)</h4>';
   if(!favs.length){ h+='<p class="tier-note">아직 찜한 병원이 없어요. 병원 카드의 “♡ 찜하기”를 눌러 저장해 보세요.</p><button type="button" class="btn-primary" data-goto-clinics>가격 비교로 이동</button>'; }
   else { h+=favs.map(function(n){ return '<div class="mylist-row"><span>'+esc(n)+'</span><span><button type="button" class="pact" data-open-clinic="'+escQ(n)+'">자세히 보기</button> <button type="button" class="pact" data-unfav="'+escQ(n)+'">찜 해제</button></span></div>'; }).join(""); }
@@ -2750,14 +2803,31 @@ function closeThread(){
     try{ history.replaceState(null,"","#community"); }catch(e){}
   }
 }
+var commHashNoticeId=null;
 function commMaybeOpenFromHash(){
   var id=commPostHashId()||commPendingPost;
-  if(!id||openThreadId===id) return;
+  var note=document.getElementById("commHashNote");
+  if(!id||openThreadId===id){
+    commHashNoticeId=null;
+    if(note) note.classList.add("hidden");
+    return;
+  }
   if(getPost(id)){
     commPendingPost=null;
+    commHashNoticeId=null;
+    if(note) note.classList.add("hidden");
     var sec=document.getElementById("community");
     if(sec) sec.scrollIntoView();
     openThread(id);
+  } else if(typeof commFeedSettled!=="undefined"&&commFeedSettled){
+    /* 조회가 끝났는데도 없는 글이면 삭제됐거나 없는 글로 안내한다 */
+    commPendingPost=null;
+    if(note) note.classList.remove("hidden");
+    if(commHashNoticeId!==id){
+      commHashNoticeId=id;
+      var sec2=document.getElementById("community");
+      if(sec2) sec2.scrollIntoView();
+    }
   } else {
     commPendingPost=id;
   }
@@ -2800,12 +2870,12 @@ function renderThread(){
   var likeBtn=sheet.querySelector("[data-like]");
   if(likeBtn) likeBtn.addEventListener("click",function(){ toggleLike(p.id); });
   sheet.querySelector("[data-report]").addEventListener("click",function(){
-    doReport(p.id,null,p.id); renderThread(); renderFeed();
+    doReport(p.id,null,p.id,this);
   });
   var mgBtn=sheet.querySelector("[data-manage-post]");
   if(mgBtn) mgBtn.addEventListener("click",function(){ if(typeof jaroManagePost==="function") jaroManagePost(p.id); });
   sheet.querySelectorAll("[data-report-reply]").forEach(function(b){
-    b.addEventListener("click",function(){ doReport(p.id,b.getAttribute("data-reply-row")||null,b.getAttribute("data-report-reply")); renderThread(); });
+    b.addEventListener("click",function(){ doReport(p.id,b.getAttribute("data-reply-row")||null,b.getAttribute("data-report-reply"),b); });
   });
   sheet.querySelectorAll("[data-rlike]").forEach(function(b){
     b.addEventListener("click",function(){ toggleReplyLike(b.getAttribute("data-rlike"),b.getAttribute("data-rlike-rid")); });
@@ -2816,23 +2886,33 @@ function renderThread(){
   var cl=sheet.querySelector("[data-clinic-link]");
   if(cl) cl.addEventListener("click",function(){ closeThread(); openClinicByName(cl.getAttribute("data-clinic-link")); });
   document.getElementById("rSubmit").addEventListener("click",function(){
+    var submitBtn=document.getElementById("rSubmit");
+    if(submitBtn.disabled) return;
     var err=document.getElementById("rErr");
     var text=document.getElementById("rText").value.trim();
     if(!text){ err.textContent="답글을 입력해 주세요."; err.classList.remove("hidden"); return; }
+    var name=(document.getElementById("cName").value.trim())||MEMSTORE.nick||"익명 이용자";
+    if(typeof jaroIsReservedNick==="function"&&jaroIsReservedNick(name)){ err.textContent="사용할 수 없는 닉네임입니다. 표시 이름을 바꿔 주세요."; err.classList.remove("hidden"); return; }
     var pwEl=document.getElementById("rPw");
     var pw=pwEl?pwEl.value:"";
     if(pw&&pw.length<4){ err.textContent="답글 비밀번호는 4자 이상으로 정해 주세요. 비워 두면 비밀번호 없이 작성됩니다."; err.classList.remove("hidden"); if(pwEl) pwEl.focus(); return; }
-    if(typeof jaroCheckPostRate==="function"&&!jaroCheckPostRate(err)) return;
+    if(typeof jaroCheckPostRate==="function"&&!jaroCheckPostRate(err,"reply")) return;
     err.classList.add("hidden");
-    var name=(document.getElementById("cName").value.trim())||MEMSTORE.nick||"익명 이용자";
     var reply={rid:"r"+Date.now().toString(36)+Math.random().toString(36).slice(2,8),pid:"me",name:name,text:text,ts:Date.now(),anon_id:(typeof jaroDeviceId==="function"?jaroDeviceId():null),provider:(typeof JARO_AUTH!=="undefined"&&JARO_AUTH.provider)||null,user_id:(typeof JARO_AUTH!=="undefined"&&JARO_AUTH.user?JARO_AUTH.user.id:null),verified:(typeof JARO_AUTH!=="undefined"?!!JARO_AUTH.verified:false)};
     function saveReply(hash){
       if(hash) reply.password_hash=hash;
+      submitBtn.disabled=true;
       addReplyTo(p.id,reply).then(function(saved){
         jaroRegisterMyReply((saved&&saved.rid)||reply.rid,hash||null);
+        if(typeof jaroMarkPostRate==="function") jaroMarkPostRate("reply");
         renderThread(); renderFeed();
+        scheduleBotReply(p.id,text);
+      }).catch(function(){
+        /* 실패하면 다시 그리지 않아 입력한 본문이 그대로 남는다 */
+        submitBtn.disabled=false;
+        err.textContent="저장에 실패했어요. 연결을 확인하고 다시 시도해 주세요.";
+        err.classList.remove("hidden");
       });
-      scheduleBotReply(p.id,text);
     }
     if(pw&&typeof jaroSha256==="function"){ jaroSha256(pw).then(function(hash){ saveReply(hash); }); }
     else { saveReply(null); }
@@ -2865,6 +2945,8 @@ document.addEventListener("click",function(e){
     var sel=document.getElementById("cClinic"); sel.value=name;
     var chip=document.querySelector('#cTags [data-ct="병원"]');
     if(chip&&!compTags["병원"]){ compTags["병원"]=true; chip.classList.add("active"); chip.setAttribute("aria-pressed","true"); }
+    /* 접힌 폼이면 미리 고른 병원·태그가 안 보이므로 폼을 펼쳐서 보여준다 */
+    openComposer(false);
     document.getElementById("community").scrollIntoView({behavior:"smooth"});
     setTimeout(function(){ document.getElementById("cText").focus({preventScroll:true}); },400);
     return;
@@ -2998,10 +3080,14 @@ function workerAnswer(per,text,post){
   };
   /* post_id는 원격 글(UUID)일 때만 보낸다. 로컬 글("u...")·시드 글("s1" 등)은 Worker가 삽입할 대상이 아니다. */
   if(post&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(post.id||""))) payload.post_id=post.id;
+  /* 30초 안에 응답이 없으면 중단한다. 대기 표시가 영원히 남지 않게 하기 위함이다. */
+  var ctrl=(typeof AbortController!=="undefined")?new AbortController():null;
+  var timer=ctrl?setTimeout(function(){ ctrl.abort(); },30000):null;
   return fetch(effWorkerUrl(),{
     method:"POST",headers:{"Content-Type":"application/json"},
-    body:JSON.stringify(payload)
-  }).then(function(r){ if(!r.ok) throw new Error("worker"); return r.text(); })
+    body:JSON.stringify(payload),
+    signal:ctrl?ctrl.signal:undefined
+  }).then(function(r){ if(timer) clearTimeout(timer); if(!r.ok) throw new Error("worker"); return r.text(); })
   .then(function(raw){
     if(!raw||!raw.trim()) return null;
     try{
@@ -3010,7 +3096,7 @@ function workerAnswer(per,text,post){
       if(j&&(j.text||j.answer)) return {text:String(j.text||j.answer), inserted:false, replyId:null};
       return null;
     }catch(e){ return {text:raw.trim(), inserted:false, replyId:null}; }
-  }).catch(function(){ return null; });
+  }).catch(function(){ if(timer) clearTimeout(timer); return null; });
 }
 function botAnswer(per,text,post){
   /* 답글 생성은 Worker 경유만 허용한다(브라우저는 AI 키를 보유하지 않는다). 실패하면 저장 데이터 기반 템플릿 답글로 폴백 */
@@ -3049,12 +3135,20 @@ function scheduleBotReply(postId,userText){
   if(openThreadId===postId) renderThread();
   setTimeout(function(){
     var post=getPost(postId);
-    if(!post){ pendingBot[postId]=false; return; }
+    function botFailed(){
+      /* 답글을 만들지 못했으면 횟수를 되돌리고 대기 표시를 지운다 */
+      pendingBot[postId]=false;
+      MEMSTORE.botCount[postId]=Math.max(0,(MEMSTORE.botCount[postId]||1)-1); storeSave();
+      if(openThreadId===postId) renderThread();
+    }
+    if(!post){ botFailed(); return; }
     var per=pickPersona(userText,post);
+    var replied=false;
     botAnswer(per,userText,post).then(function(res){
       pendingBot[postId]=false;
       var txt=res&&res.text;
-      if(!txt) return;
+      if(!txt){ botFailed(); return; }
+      replied=true;
       txt=ensureDisclaimer(txt);
       var reply={rid:(res&&res.replyId)||undefined,pid:per.id,name:per.name,text:txt,ts:Date.now()};
       if(res&&res.inserted===true){
@@ -3070,6 +3164,9 @@ function scheduleBotReply(postId,userText){
       }
       renderFeed();
       if(openThreadId===postId) renderThread();
+    }).catch(function(){
+      if(replied){ pendingBot[postId]=false; if(openThreadId===postId) renderThread(); }
+      else botFailed();
     });
   },1300+Math.floor(Math.random()*1100));
 }
