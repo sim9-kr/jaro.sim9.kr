@@ -2505,10 +2505,10 @@ function jaroManagePost(postId){
   var reg=jaroMyPosts()[postId]||null;
   var div=document.createElement("div");
   div.id="manageBox"; div.className="managebox";
-  var h='<p class="tier-note"><strong>내 글 관리</strong> — '+(isLocal?"이 글은 이 브라우저에만 저장된 글입니다.":"이 글은 서버에 저장된 글입니다. 수정·삭제는 운영자 확인 뒤에 처리됩니다.")+'</p>';
+  var h='<p class="tier-note"><strong>내 글 관리</strong> — '+(isLocal?"이 글은 이 브라우저에만 저장된 글입니다.":"이 글은 서버에 저장된 글입니다. 비밀번호를 입력하면 바로 수정·삭제할 수 있어요.")+'</p>';
   if(reg&&reg.hash){
     h+='<input type="password" id="managePw" placeholder="글 비밀번호 입력" autocomplete="off" maxlength="32">';
-    h+='<div class="field-row"><button type="button" class="btn-primary" id="manageEditBtn">수정하기</button><button type="button" class="btn-ghost" id="manageDelBtn">삭제 요청</button><button type="button" class="btn-ghost" id="manageCloseBtn">닫기</button></div>';
+    h+='<div class="field-row"><button type="button" class="btn-primary" id="manageEditBtn">수정하기</button><button type="button" class="btn-ghost" id="manageDelBtn">삭제하기</button><button type="button" class="btn-ghost" id="manageCloseBtn">닫기</button></div>';
     h+='<div id="manageEditArea"></div><p class="comp-err hidden" id="manageErr" role="alert"></p><p class="tier-note" id="manageOk" style="display:none"></p>';
   } else {
     h+='<p class="tier-note">이 글에는 비밀번호가 없어 본인 확인이 안 됩니다. 삭제가 필요하면 신고 기능을 이용해 주세요.</p><button type="button" class="btn-ghost" id="manageCloseBtn">닫기</button>';
@@ -2523,42 +2523,53 @@ function jaroManagePost(postId){
   function checkPw(cb){
     var pw=document.getElementById("managePw").value||"";
     if(!pw){ showErr("글 비밀번호를 입력해 주세요."); return; }
-    jaroSha256(pw).then(function(hash){ if(hash&&hash===reg.hash) cb(); else showErr("비밀번호가 맞지 않습니다."); });
+    jaroSha256(pw).then(function(hash){ if(hash&&hash===reg.hash) cb(hash); else showErr("비밀번호가 맞지 않습니다."); });
   }
   document.getElementById("manageEditBtn").addEventListener("click",function(){
-    checkPw(function(){
+    checkPw(function(hash){
       var area=document.getElementById("manageEditArea");
-      area.innerHTML='<textarea id="manageText" maxlength="1000">'+esc(p.text)+'</textarea><button type="button" class="btn-primary" id="manageSaveBtn">'+(isLocal?"수정 저장":"수정 요청 보내기")+'</button>';
+      area.innerHTML='<textarea id="manageText" maxlength="1000">'+esc(p.text)+'</textarea><button type="button" class="btn-primary" id="manageSaveBtn">수정 저장</button>';
       document.getElementById("manageSaveBtn").addEventListener("click",function(){
         var nt=document.getElementById("manageText").value.trim();
         if(!nt){ showErr("수정할 내용을 입력해 주세요."); return; }
         if(nt.length>1000){ showErr("글은 1,000자까지 쓸 수 있어요."); return; }
+        function doneEdit(){
+          showOk("수정했어요.");
+          setTimeout(function(){ renderFeed(); if(openThreadId===postId) renderThread(); },800);
+        }
         if(isLocal){
           for(var i=0;i<MEMSTORE.posts.length;i++) if(MEMSTORE.posts[i].id===postId){ MEMSTORE.posts[i].text=nt; break; }
-          storeSave(); renderFeed(); if(openThreadId===postId) renderThread();
-          showOk("수정했어요.");
-          setTimeout(function(){ var b=document.getElementById("manageBox"); if(b) b.remove(); },800);
+          storeSave();
+          doneEdit();
+        } else if(sbClient){
+          sbClient.rpc("jaro_update_post",{p_id:postId,p_pw_hash:hash,p_body:nt}).then(function(res){
+            if(res.error){ showErr("수정에 실패했어요. 잠시 뒤 다시 시도해 주세요."); return; }
+            if(res.data===true){ p.text=nt; doneEdit(); }
+            else showErr("비밀번호가 맞지 않습니다.");
+          }).catch(function(){ showErr("수정에 실패했어요. 잠시 뒤 다시 시도해 주세요."); });
         } else {
-          var reason="본인 글 수정 요청 (비밀번호 확인됨): "+nt.slice(0,380);
-          jaroFileReport(postId,reason,function(ok){
-            if(ok) showOk("수정 요청이 접수됐어요. 운영자가 확인한 뒤 반영합니다.");
-            else showErr("요청 접수에 실패했어요. 잠시 뒤 다시 시도해 주세요.");
-          });
+          showErr("수정에 실패했어요. 잠시 뒤 다시 시도해 주세요.");
         }
       });
     });
   });
   document.getElementById("manageDelBtn").addEventListener("click",function(){
-    checkPw(function(){
+    checkPw(function(hash){
       if(isLocal){
         MEMSTORE.posts=MEMSTORE.posts.filter(function(x){ return x.id!==postId; });
         try{ var m=jaroMyPosts(); delete m[postId]; localStorage.setItem("jaro_my_posts_v1",JSON.stringify(m)); }catch(e){}
         storeSave(); renderFeed(); if(openThreadId===postId) closeThread();
+      } else if(sbClient){
+        sbClient.rpc("jaro_delete_post",{p_id:postId,p_pw_hash:hash}).then(function(res){
+          if(res.error){ showErr("삭제에 실패했어요. 잠시 뒤 다시 시도해 주세요."); return; }
+          if(res.data===true){
+            if(REMOTE.posts) REMOTE.posts=REMOTE.posts.filter(function(x){ return x.id!==postId; });
+            try{ var m=jaroMyPosts(); delete m[postId]; localStorage.setItem("jaro_my_posts_v1",JSON.stringify(m)); }catch(e){}
+            renderFeed(); if(openThreadId===postId) closeThread();
+          } else showErr("비밀번호가 맞지 않습니다.");
+        }).catch(function(){ showErr("삭제에 실패했어요. 잠시 뒤 다시 시도해 주세요."); });
       } else {
-        jaroFileReport(postId,"본인 글 삭제 요청 (비밀번호 확인됨)",function(ok){
-          if(ok) showOk("삭제 요청이 접수됐어요. 운영자가 확인한 뒤 삭제합니다.");
-          else showErr("요청 접수에 실패했어요. 잠시 뒤 다시 시도해 주세요.");
-        });
+        showErr("삭제에 실패했어요. 잠시 뒤 다시 시도해 주세요.");
       }
     });
   });
