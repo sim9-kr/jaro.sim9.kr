@@ -386,7 +386,15 @@ body.locked{overflow:hidden}
 .likebtn.liked svg path{fill:var(--accent)}
 .rlikebtn{font-size:12.5px}
 .rlikebtn svg{width:16px;height:16px}
-.feedbar{display:flex;justify-content:flex-end;margin:12px 0 2px}
+.feedbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0 2px}
+.commsearch{display:flex;gap:6px;flex:1 1 210px;min-width:0;max-width:430px}
+.commsearch input{flex:1;min-width:0;border:1px solid var(--line2);border-radius:999px;background:var(--paper);color:var(--ink);font-size:14px;padding:0 14px;min-height:44px;font-family:inherit}
+.commsearch button{flex:none;border:1px solid var(--line2);background:var(--paper);color:var(--ink);border-radius:999px;padding:0 15px;font-size:13.5px;font-weight:700;cursor:pointer;min-height:44px;font-family:inherit}
+.commsearch .commsearch-clear{padding:0 12px;color:var(--ink2)}
+.post-views{font-size:12.5px;color:var(--faint)}
+.feedmore{text-align:center;margin:18px 0 4px}
+.feedmore button{width:min(320px,100%);border:1px solid var(--line2);background:var(--paper);color:var(--ink);border-radius:var(--r-md);padding:12px 20px;font-size:14.5px;font-weight:700;cursor:pointer;min-height:48px;font-family:inherit}
+.feedmore button:disabled{color:var(--faint);cursor:default}
 .sortseg{display:inline-flex;border:1px solid var(--line2);border-radius:999px;padding:3px;background:var(--paper);gap:2px}
 .sortseg button{border:0;background:transparent;color:var(--ink2);font-size:13px;font-weight:700;padding:7px 14px;border-radius:999px;cursor:pointer;min-height:36px;font-family:inherit}
 .sortseg button.active{background:var(--ink);color:#fff}
@@ -838,12 +846,18 @@ body.locked{overflow:hidden}
 
     <div class="tagrow" id="commFilters" role="group" aria-label="주제 필터"></div>
     <div class="feedbar">
+      <form class="commsearch" id="commSearch" role="search">
+        <input type="search" id="commSearchInput" placeholder="글·닉네임 검색" aria-label="커뮤니티 검색" autocomplete="off">
+        <button type="button" class="commsearch-clear hidden" id="commSearchClear" aria-label="검색 지우기">×</button>
+        <button type="submit" id="commSearchBtn">검색</button>
+      </form>
       <div class="sortseg" role="group" aria-label="글 정렬">
         <button type="button" data-sort="time" class="active" aria-pressed="true">시간순</button>
         <button type="button" data-sort="likes" aria-pressed="false">추천순</button>
       </div>
     </div>
     <div id="feed" aria-live="polite"></div>
+    <div class="feedmore"><button type="button" id="feedMoreBtn" class="hidden">더보기</button></div>
 
   </div>
 </section>
@@ -1680,6 +1694,9 @@ var WORKER_URL_DEFAULT="https://jaro-bot-reply.sim9-kr.workers.dev";
 function effWorkerUrl(){ return WORKER_URL_DEFAULT; }
 var sbClient=null;
 var REMOTE={mode:"local",posts:null};
+var commQuery=""; /* 커뮤니티 검색어 (본문·닉네임) */
+var FEED={paged:false,hasMore:false,loading:false,gen:0}; /* jaro_feed 페이지네이션 상태. paged=false면 전체 로딩 폴백/로컬 */
+var FEED_PAGE_SIZE=20;
 var commFeedSettled=false; /* 원격 조회 결과가 확정됐는지 (해시 링크의 글 없음 판단용) */
 function sbKey(){ return SB_KEY_DEFAULT; }
 function sbConfigured(){ return !!(sbKey()&&window.supabase&&window.supabase.createClient); }
@@ -1706,8 +1723,14 @@ function regionOfClinic(name){
   return null;
 }
 function sbRowToPost(row,replies){
-  return {id:row.id,pid:row.persona_id||(row.author_kind==="user"?"me":null),name:row.author_name||"",text:row.body||"",tags:row.tags||[],clinic:row.clinic_name||null,ts:Date.parse(row.created_at)||Date.now(),replies:replies||[],provider:row.provider||null,user_id:row.user_id||null};
+  return {id:row.id,pid:row.persona_id||(row.author_kind==="user"?"me":null),name:row.author_name||"",text:row.body||"",tags:row.tags||[],clinic:row.clinic_name||null,ts:Date.parse(row.created_at)||Date.now(),replies:replies||[],repliesLoaded:!!replies,provider:row.provider||null,user_id:row.user_id||null,viewCount:(typeof row.view_count==="number"?row.view_count:0),replyCount:(typeof row.reply_count==="number"?row.reply_count:null),imageUrl:row.image_url||null};
 }
+function replyCountOf(p){
+  var c=(p&&typeof p.replyCount==="number")?p.replyCount:0;
+  var n=(p&&p.replies)?p.replies.length:0;
+  return Math.max(c,n);
+}
+function viewCountOf(p){ return (p&&typeof p.viewCount==="number")?p.viewCount:0; }
 function sbRowToReply(row){
   return {rid:row.id,pid:row.persona_id||(row.author_kind==="user"?"me":null),name:row.author_name||"",text:row.body||"",ts:Date.parse(row.created_at)||Date.now(),provider:row.provider||null,user_id:row.user_id||null};
 }
@@ -1744,12 +1767,87 @@ function sbFetchAll(){
       if(rres.error) throw rres.error;
       var byPost={};
       (rres.data||[]).forEach(function(r){ (byPost[r.post_id]=byPost[r.post_id]||[]).push(sbRowToReply(r)); });
-      REMOTE.posts=rows.map(function(row){ return sbRowToPost(row,byPost[row.id]||[]); });
+      REMOTE.posts=rows.map(function(row){ var p=sbRowToPost(row,byPost[row.id]||[]); p.replyCount=p.replies.length; return p; });
       REMOTE.mode="remote";
+      FEED.paged=false; FEED.hasMore=false;
       updateModeNote();
       renderFeed();
+      /* 폴백 전체 로딩에서는 공감 수를 여기서 집계한다 (페이지네이션 경로에서는 jaro_feed 행의 like_count 사용) */
+      if(typeof commLoadLikeCounts==="function") commLoadLikeCounts();
     });
   });
+}
+function commFeedOffset(){
+  /* 해시 링크로 따로 불러온 글(_offFeed)은 피드 창에 속하지 않으므로 offset에서 뺀다 */
+  if(!REMOTE.posts) return 0;
+  return REMOTE.posts.filter(function(p){ return !p._offFeed; }).length;
+}
+function commApplyFeedRow(row,existing){
+  var p=sbRowToPost(row,existing?existing.replies:undefined);
+  if(existing){
+    p.repliesLoaded=existing.repliesLoaded;
+    if(existing._offFeed) p._offFeed=true;
+  }
+  if(typeof row.like_count==="number"&&typeof LIKES!=="undefined"){
+    LIKES.counts[row.id]=row.like_count;
+    /* 서버에 아직 반영 안 된 내 공감은 최소 1로 보이게 한다 */
+    if(LIKES.mine[row.id]&&LIKES.counts[row.id]===0) LIKES.counts[row.id]=1;
+  }
+  return p;
+}
+function commLoadFeedPage(reset){
+  if(!sbClient) return Promise.reject(new Error("no client"));
+  if(FEED.loading&&!reset) return Promise.resolve();
+  var gen=reset?++FEED.gen:FEED.gen;
+  var offset=reset?0:commFeedOffset();
+  FEED.loading=true;
+  if(typeof commSyncMoreBtn==="function") commSyncMoreBtn();
+  return sbClient.rpc("jaro_feed",{p_limit:FEED_PAGE_SIZE,p_offset:offset,p_sort:commSort,p_tag:(commTag==="all"?"":commTag),p_query:commQuery})
+  .then(function(res){
+    if(gen!==FEED.gen) return; /* 정렬·필터·검색이 바뀌어 낡은 응답 */
+    if(res.error) throw res.error;
+    var rows=Array.isArray(res.data)?res.data:[];
+    if(reset&&!rows.length&&commTag==="all"&&!commQuery){
+      /* 글이 하나도 없는 DB에서는 기존처럼 로컬 시드를 보여준다 */
+      throw new Error("empty feed");
+    }
+    var byId={};
+    (REMOTE.posts||[]).forEach(function(p){ byId[p.id]=p; });
+    var mapped=rows.map(function(row){ return commApplyFeedRow(row,byId[row.id]); });
+    if(reset){
+      /* 해시 링크로 불러온 글은 창 교체 후에도 상세 표시를 위해 남긴다 */
+      var offFeed=(REMOTE.posts||[]).filter(function(p){ return p._offFeed&&!mapped.some(function(m){ return m.id===p.id; }); });
+      REMOTE.posts=mapped.concat(offFeed);
+    } else {
+      mapped.forEach(function(p){ if(!byId[p.id]) REMOTE.posts.push(p); });
+    }
+    FEED.paged=true;
+    FEED.hasMore=rows.length>=FEED_PAGE_SIZE;
+    REMOTE.mode="remote";
+    FEED.loading=false;
+    updateModeNote();
+    renderFeed();
+  })
+  .catch(function(err){
+    if(gen!==FEED.gen) return;
+    FEED.loading=false;
+    if(reset){
+      /* RPC 실패 시 기존 전체 로딩 방식으로 폴백한다 */
+      FEED.paged=false; FEED.hasMore=false;
+      return sbFetchAll().catch(function(){
+        REMOTE.mode="local"; REMOTE.posts=null; FEED.paged=false; FEED.hasMore=false;
+        updateModeNote(); renderFeed();
+      });
+    }
+    if(typeof commSyncMoreBtn==="function") commSyncMoreBtn(true);
+    throw err;
+  });
+}
+function commReloadFeed(){
+  /* 첫 로딩 중 조건이 바뀌면 낡은 응답을 버리고 새 조건으로 다시 불러온다 */
+  if(sbClient&&(FEED.paged||FEED.loading)) return commLoadFeedPage(true);
+  renderFeed();
+  return Promise.resolve();
 }
 function sbConnect(){
   if(!sbInit()){
@@ -1758,14 +1856,10 @@ function sbConnect(){
   }
   loadLikes().then(function(){
     refreshAllLikeButtons();
-    if(commSort==="likes") renderFeed();
     updateThreadMeta();
   });
   loadReplyLikes().then(function(){ refreshAllReplyLikeButtons(); });
-  sbFetchAll().catch(function(){
-    REMOTE.mode="local"; REMOTE.posts=null; updateModeNote();
-    renderFeed();
-  });
+  commLoadFeedPage(true);
 }
 function sbInsertPost(post){
   var base={author_name:post.name,author_kind:"user",persona_id:null,body:post.text,tags:post.tags,clinic_name:post.clinic,region:regionOfClinic(post.clinic)};
@@ -1776,6 +1870,7 @@ function sbInsertPost(post){
       if(res.error) throw res.error;
       var np=sbRowToPost(res.data,[]);
       np.provider=post.provider||null; np.user_id=post.user_id||null;
+      np.viewCount=0; np.replyCount=0; np.imageUrl=post.imageUrl||null;
       REMOTE.posts.unshift(np);
       return np;
     });
@@ -1852,7 +1947,8 @@ function fmtTime(ts){
   return (d.getMonth()+1)+"월 "+d.getDate()+"일";
 }
 function allPosts(){
-  if(REMOTE.mode==="remote"&&REMOTE.posts) return REMOTE.posts.slice().sort(function(a,b){return b.ts-a.ts});
+  /* 원격 피드는 서버 정렬(시간순/추천순)과 페이지 순서를 그대로 유지한다 */
+  if(REMOTE.mode==="remote"&&REMOTE.posts) return REMOTE.posts.slice();
   var seeds=SEED_POSTS.map(function(s){
     var per=personaById(s.pid);
     return {id:s.id,pid:s.pid,name:per?per.name:"",text:s.text,tags:s.tags.slice(),clinic:s.clinic,ts:s.ts,
@@ -1886,6 +1982,11 @@ function postMatchesTag(p,tag){
   if(p.tags.indexOf(tag)>-1) return true;
   return p.text.indexOf(tag)>-1;
 }
+function postMatchesQuery(p,q){
+  if(!q) return true;
+  var needle=q.toLowerCase();
+  return p.text.toLowerCase().indexOf(needle)>-1||p.name.toLowerCase().indexOf(needle)>-1;
+}
 var commTag="all";
 var commSort="time"; /* time=시간순(기본) / likes=추천순(공감 수) */
 
@@ -1900,24 +2001,34 @@ try{ LIKES.mine=JSON.parse(localStorage.getItem("jaro_my_likes_v1")||"{}")||{}; 
 Object.keys(LIKES.mine).forEach(function(id){ if(LIKES.mine[id]) LIKES.counts[id]=1; });
 function likeCount(id){ return LIKES.counts[id]||0; }
 function loadLikes(){
+  /* 공감 수는 jaro_feed 행의 like_count로 받으므로, 여기서는 내 공감 상태만 조회한다 */
   if(!sbClient) return Promise.resolve();
   var myId=commAnonId();
-  return Promise.all([
-    sbClient.from("jaro_post_likes").select("post_id"),
-    sbClient.from("jaro_post_likes").select("post_id").eq("anon_id",myId)
-  ]).then(function(rs){
-    if(rs[0].error||rs[1].error) throw (rs[0].error||rs[1].error);
-    var counts={};
-    (rs[0].data||[]).forEach(function(r){ counts[r.post_id]=(counts[r.post_id]||0)+1; });
-    var serverMine={};
-    (rs[1].data||[]).forEach(function(r){ serverMine[r.post_id]=true; });
-    /* 서버에 아직 없는 내 공감(로컬 전용 글·동기화 실패분)도 개수에 반영한다 */
-    Object.keys(LIKES.mine).forEach(function(id){ if(LIKES.mine[id]&&!serverMine[id]) counts[id]=(counts[id]||0)+1; });
-    Object.keys(serverMine).forEach(function(id){ LIKES.mine[id]=true; });
-    LIKES.counts=counts; LIKES.loaded=true; saveMyLikes();
+  return sbClient.from("jaro_post_likes").select("post_id").eq("anon_id",myId)
+  .then(function(res){
+    if(res.error) throw res.error;
+    (res.data||[]).forEach(function(r){
+      LIKES.mine[r.post_id]=true;
+      if(!LIKES.counts[r.post_id]) LIKES.counts[r.post_id]=1;
+    });
+    LIKES.loaded=true; saveMyLikes();
   }).catch(function(){
-    /* 공감 테이블이 아직 없거나 조회 실패 시 개수 0 기준으로 우아하게 동작한다 */
+    /* 공감 테이블이 아직 없거나 조회 실패 시 로컬 상태 기준으로 우아하게 동작한다 */
   });
+}
+function commLoadLikeCounts(){
+  /* 전체 로딩 폴백 전용: 공감 테이블 전체를 세어 개수를 채운다 */
+  if(!sbClient) return Promise.resolve();
+  return sbClient.from("jaro_post_likes").select("post_id")
+  .then(function(res){
+    if(res.error) throw res.error;
+    var counts={};
+    (res.data||[]).forEach(function(r){ counts[r.post_id]=(counts[r.post_id]||0)+1; });
+    Object.keys(LIKES.mine).forEach(function(id){ if(LIKES.mine[id]&&!counts[id]) counts[id]=1; });
+    LIKES.counts=counts;
+    refreshAllLikeButtons(); updateThreadMeta();
+    if(commSort==="likes") renderFeed();
+  }).catch(function(){});
 }
 function likeBtnHTML(p){
   var c=likeCount(p.id), m=!!LIKES.mine[p.id];
@@ -1934,7 +2045,7 @@ function updateLikeButtons(id){
 function refreshAllLikeButtons(){
   document.querySelectorAll("[data-like]").forEach(function(b){ updateLikeButtons(b.getAttribute("data-like")); });
 }
-function threadMetaText(p){ return fmtTime(p.ts)+" · 답글 "+p.replies.length+"개 · 공감 "+likeCount(p.id); }
+function threadMetaText(p){ return fmtTime(p.ts)+" · 답글 "+replyCountOf(p)+"개 · 공감 "+likeCount(p.id)+" · 조회 "+viewCountOf(p); }
 function updateThreadMeta(){
   var el=document.getElementById("threadMeta"); if(!el) return;
   if(typeof openThreadId==="undefined"||!openThreadId) return;
@@ -2025,38 +2136,69 @@ function closeComposer(){
 }
 function postHTML(p){
   var h='<article class="post" data-post="'+p.id+'">'+avatarHTML(p);
-  h+='<div class="post-main"><div class="post-head"><span class="post-name">'+esc(p.name)+'</span>'+botMark(p)+provMark(p)+verifiedMark(p)+'<span class="post-time">'+fmtTime(p.ts)+'</span></div>';
+  h+='<div class="post-main"><div class="post-head"><span class="post-name">'+esc(p.name)+'</span>'+botMark(p)+provMark(p)+verifiedMark(p)+'<span class="post-time">'+fmtTime(p.ts)+'</span><span class="post-views">조회 '+viewCountOf(p)+'</span></div>';
   h+='<p class="post-text clamp3">'+esc(p.text)+'</p>';
   if(p.clinic) h+='<button type="button" class="post-clinic" data-clinic-link="'+escQ(p.clinic)+'">연결된 병원 · '+esc(p.clinic)+'</button>';
   if(p.tags.length) h+='<div class="post-tags">'+p.tags.slice(0,3).map(function(t){return '<span class="ptag">#'+esc(t)+'</span>'}).join("")+'</div>';
-  h+='<div class="post-actions">'+likeBtnHTML(p)+'<button type="button" class="pact" data-open-thread="'+p.id+'">'+REPLY_SVG+'답글 '+p.replies.length+'개</button>';
+  h+='<div class="post-actions">'+likeBtnHTML(p)+'<button type="button" class="pact" data-open-thread="'+p.id+'">'+REPLY_SVG+'답글 '+replyCountOf(p)+'개</button>';
   h+=(jaroIsMyPost(p)?'<button type="button" class="pact" data-manage-post="'+p.id+'">내 글 관리</button>':"")+'</div>';
   h+='</div></article>';
   return h;
 }
+function commSyncMoreBtn(failed){
+  var btn=document.getElementById("feedMoreBtn");
+  if(!btn) return;
+  var show=REMOTE.mode==="remote"&&FEED.paged&&FEED.hasMore;
+  btn.classList.toggle("hidden",!show);
+  btn.disabled=!!FEED.loading;
+  btn.textContent=FEED.loading?"불러오는 중…":(failed?"불러오기에 실패했어요. 다시 시도해 주세요.":"더보기");
+}
 function renderFeed(){
   var feed=document.getElementById("feed");
-  var posts=allPosts().filter(function(p){return postMatchesTag(p,commTag)});
-  if(commSort==="likes") posts.sort(function(a,b){ var d=likeCount(b.id)-likeCount(a.id); return d!==0?d:b.ts-a.ts; });
+  var paged=REMOTE.mode==="remote"&&FEED.paged;
+  var posts=allPosts();
+  if(paged){
+    /* 서버가 정렬·태그·검색을 적용한 창이다. 해시 링크로 따로 불러온 글은 목록에서 뺀다 */
+    posts=posts.filter(function(p){ return !p._offFeed; });
+  } else {
+    posts=posts.filter(function(p){return postMatchesTag(p,commTag)&&postMatchesQuery(p,commQuery)});
+    if(commSort==="likes") posts.sort(function(a,b){ var d=likeCount(b.id)-likeCount(a.id); return d!==0?d:b.ts-a.ts; });
+    else posts.sort(function(a,b){ return b.ts-a.ts; });
+  }
   if(!posts.length){
-    feed.innerHTML='<div class="feedempty"><strong>아직 이야기가 없습니다.</strong>첫 번째 질문을 남겨보세요.<br><button type="button" id="feedWriteBtn">글쓰기</button></div>';
-    var b=document.getElementById("feedWriteBtn");
-    if(b) b.addEventListener("click",function(){ openComposer(false); document.getElementById("composer").scrollIntoView({behavior:"smooth"}); setTimeout(function(){document.getElementById("cText").focus({preventScroll:true})},350); });
+    if(commQuery){
+      feed.innerHTML='<div class="feedempty"><strong>검색 결과가 없습니다.</strong>다른 검색어로 찾아보세요.<br><button type="button" id="feedClearSearchBtn">검색 지우기</button></div>';
+      var cb=document.getElementById("feedClearSearchBtn");
+      if(cb) cb.addEventListener("click",function(){ commClearSearch(); });
+    } else {
+      feed.innerHTML='<div class="feedempty"><strong>아직 이야기가 없습니다.</strong>첫 번째 질문을 남겨보세요.<br><button type="button" id="feedWriteBtn">글쓰기</button></div>';
+      var b=document.getElementById("feedWriteBtn");
+      if(b) b.addEventListener("click",function(){ openComposer(false); document.getElementById("composer").scrollIntoView({behavior:"smooth"}); setTimeout(function(){document.getElementById("cText").focus({preventScroll:true})},350); });
+    }
   } else {
     feed.innerHTML=posts.map(postHTML).join("");
   }
+  commSyncMoreBtn(false);
   if(typeof commMaybeOpenFromHash==="function") commMaybeOpenFromHash();
+}
+function commClearSearch(){
+  commQuery="";
+  var input=document.getElementById("commSearchInput");
+  if(input) input.value="";
+  var clear=document.getElementById("commSearchClear");
+  if(clear) clear.classList.add("hidden");
+  commReloadFeed();
 }
 function renderCommFilters(){
   var html='<button type="button" class="chipbtn'+(commTag==="all"?" active":"")+'" data-ctag="all" aria-pressed="'+(commTag==="all"?"true":"false")+'">전체</button>';
   COMM_TAGS.forEach(function(t){ html+='<button type="button" class="chipbtn'+(commTag===t?" active":"")+'" data-ctag="'+t+'" aria-pressed="'+(commTag===t?"true":"false")+'">'+t+'</button>'; });
   var el=document.getElementById("commFilters"); el.innerHTML=html;
   el.querySelectorAll("[data-ctag]").forEach(function(b){
-    b.addEventListener("click",function(){ commTag=b.getAttribute("data-ctag"); renderCommFilters(); renderFeed(); });
+    b.addEventListener("click",function(){ commTag=b.getAttribute("data-ctag"); renderCommFilters(); commReloadFeed(); });
   });
 }
 function setCommFilter(tag){
-  commTag=tag; renderCommFilters(); renderFeed();
+  commTag=tag; renderCommFilters(); commReloadFeed();
   document.getElementById("community").scrollIntoView({behavior:"smooth"});
 }
 document.querySelectorAll("[data-story-tag]").forEach(function(b){
@@ -2125,6 +2267,22 @@ var compTags={};
       if(pwEl) pwEl.value="";
       submitBtn.disabled=false;
       closeComposer();
+      if(REMOTE.mode==="remote"&&FEED.paged&&(commQuery||commSort!=="time"||(commTag!=="all"&&!postMatchesTag(saved,commTag)))){
+        /* 현재 검색·정렬·태그 창과 어긋나므로 조건을 초기화하고 첫 페이지를 다시 불러온다 */
+        commQuery=""; commTag="all"; commSort="time";
+        var sInput=document.getElementById("commSearchInput"); if(sInput) sInput.value="";
+        var sClear=document.getElementById("commSearchClear"); if(sClear) sClear.classList.add("hidden");
+        document.querySelectorAll("[data-sort]").forEach(function(x){
+          var on=x.getAttribute("data-sort")==="time";
+          x.classList.toggle("active",on); x.setAttribute("aria-pressed",on?"true":"false");
+        });
+        renderCommFilters();
+        commLoadFeedPage(true).then(function(){
+          if(!getPost(saved.id)&&REMOTE.posts) REMOTE.posts.unshift(saved);
+          renderFeed(); openThread(saved.id); scheduleBotReply(saved.id,text);
+        });
+        return;
+      }
       if(commTag!=="all"&&!postMatchesTag(saved,commTag)){ commTag="all"; renderCommFilters(); }
       renderFeed();
       openThread(saved.id);
@@ -2185,9 +2343,29 @@ document.querySelectorAll("[data-sort]").forEach(function(b){
       x.classList.toggle("active",on);
       x.setAttribute("aria-pressed",on?"true":"false");
     });
-    renderFeed();
+    commReloadFeed();
   });
 });
+/* 검색 · 더보기 */
+(function(){
+  var form=document.getElementById("commSearch");
+  var input=document.getElementById("commSearchInput");
+  var clear=document.getElementById("commSearchClear");
+  function syncClear(){ if(clear) clear.classList.toggle("hidden",!(input&&input.value)); }
+  if(input) input.addEventListener("input",syncClear);
+  if(form) form.addEventListener("submit",function(e){
+    e.preventDefault();
+    commQuery=input?input.value.trim():"";
+    syncClear();
+    commReloadFeed();
+  });
+  if(clear) clear.addEventListener("click",function(){ commClearSearch(); if(input) input.focus(); });
+  var more=document.getElementById("feedMoreBtn");
+  if(more) more.addEventListener("click",function(){
+    if(FEED.loading) return;
+    commLoadFeedPage(false).catch(function(){});
+  });
+})();
 </script>
 <script>
 /* ---------- 티어형 접근: Tier 0 게스트 / Tier 1 기기 익명 / Tier 2 소셜 로그인 / Tier 3 검증 ---------- */
@@ -2735,6 +2913,7 @@ function jaroManageReply(postId,replyId){
     checkPw(function(hash){
       function doneDelete(){
         p.replies=p.replies.filter(function(x){ return x.rid!==replyId; });
+        if(typeof p.replyCount==="number") p.replyCount=Math.max(0,p.replyCount-1);
         unregister();
         renderThread(); renderFeed();
       }
@@ -2792,9 +2971,52 @@ function commPostHashId(){
   var m=/^#post\/(.+)$/.exec(location.hash||"");
   return m?decodeURIComponent(m[1]):null;
 }
+function commIncrementView(p){
+  if(!p||REMOTE.mode!=="remote"||!sbClient||!isUuidId(p.id)) return;
+  var key="jaro_viewed_"+p.id;
+  try{
+    if(sessionStorage.getItem(key)) return;
+    sessionStorage.setItem(key,"1");
+  }catch(e){
+    if(p._viewCounted) return;
+    p._viewCounted=true;
+  }
+  p.viewCount=viewCountOf(p)+1;
+  updateThreadMeta();
+  var card=document.querySelector('.post[data-post="'+p.id+'"] .post-views');
+  if(card) card.textContent="조회 "+p.viewCount;
+  try{ sbClient.rpc("jaro_increment_view",{p_id:p.id}).then(function(){},function(){}); }catch(e){}
+}
+function commEnsureReplies(p){
+  /* 페이지네이션 피드는 답글을 포함하지 않으므로 상세를 열 때 글 단위로 불러온다 */
+  if(!p||REMOTE.mode!=="remote"||!sbClient||!isUuidId(p.id)) return;
+  if(p.repliesLoaded||p.repliesLoading) return;
+  p.repliesLoading=true; p.repliesError=false;
+  sbClient.from("jaro_replies").select("id,post_id,persona_id,author_kind,author_name,body,created_at").eq("post_id",p.id).order("created_at",{ascending:true})
+  .then(function(res){
+    p.repliesLoading=false;
+    if(res.error) throw res.error;
+    var server=(res.data||[]).map(sbRowToReply);
+    var serverIds={};
+    server.forEach(function(r){ serverIds[r.rid]=true; });
+    /* 서버에 없는 로컬 전용 답글(봇 폴백 등)은 그대로 남긴다 */
+    var localOnly=(p.replies||[]).filter(function(r){ return !r.rid||!serverIds[r.rid]; });
+    p.replies=server.concat(localOnly).sort(function(a,b){ return a.ts-b.ts; });
+    p.repliesLoaded=true;
+    p.replyCount=p.replies.length;
+    renderFeed();
+    if(openThreadId===p.id) renderThread();
+  })
+  .catch(function(){
+    p.repliesLoading=false; p.repliesError=true;
+    if(openThreadId===p.id) renderThread();
+  });
+}
 function openThread(id){
   openThreadId=id;
   renderThread();
+  var p=getPost(id);
+  if(p){ commEnsureReplies(p); commIncrementView(p); }
   document.getElementById("threadOverlay").classList.add("open");
   document.body.classList.add("locked");
   if(commPostHashId()!==id) location.hash="post/"+encodeURIComponent(id);
@@ -2808,6 +3030,42 @@ function closeThread(){
   }
 }
 var commHashNoticeId=null;
+var commHashTried={}; /* id -> "fetching"|"missing" */
+function commShowHashNotice(id){
+  var note=document.getElementById("commHashNote");
+  commPendingPost=null;
+  if(note) note.classList.remove("hidden");
+  if(commHashNoticeId!==id){
+    commHashNoticeId=id;
+    var sec=document.getElementById("community");
+    if(sec) sec.scrollIntoView();
+  }
+}
+function commFetchSinglePost(id){
+  /* 현재 페이지 창에 없는 글은 명시 컬럼으로 단건 조회한다 (password_hash 제외) */
+  var cols="id,author_name,author_kind,persona_id,body,tags,clinic_name,region,created_at,is_bot,is_pinned,provider,user_id,view_count,image_url";
+  return sbClient.from("jaro_posts").select(cols).eq("id",id).maybeSingle()
+  .then(function(res){
+    if(res.error){
+      return sbClient.from("jaro_posts").select("id,author_name,author_kind,persona_id,body,tags,clinic_name,region,created_at,is_bot,is_pinned").eq("id",id).maybeSingle();
+    }
+    return res;
+  })
+  .then(function(res){
+    if(res.error) throw res.error;
+    if(!res.data) return null;
+    var p=sbRowToPost(res.data,undefined);
+    p._offFeed=true;
+    return Promise.all([
+      sbClient.from("jaro_post_likes").select("post_id",{count:"exact",head:true}).eq("post_id",id),
+      sbClient.from("jaro_replies").select("id",{count:"exact",head:true}).eq("post_id",id)
+    ]).then(function(rs){
+      if(!rs[0].error&&typeof rs[0].count==="number") LIKES.counts[id]=rs[0].count;
+      if(!rs[1].error&&typeof rs[1].count==="number") p.replyCount=rs[1].count;
+      return p;
+    }).catch(function(){ return p; });
+  });
+}
 function commMaybeOpenFromHash(){
   var id=commPostHashId()||commPendingPost;
   var note=document.getElementById("commHashNote");
@@ -2824,14 +3082,29 @@ function commMaybeOpenFromHash(){
     if(sec) sec.scrollIntoView();
     openThread(id);
   } else if(typeof commFeedSettled!=="undefined"&&commFeedSettled){
-    /* 조회가 끝났는데도 없는 글이면 삭제됐거나 없는 글로 안내한다 */
-    commPendingPost=null;
-    if(note) note.classList.remove("hidden");
-    if(commHashNoticeId!==id){
-      commHashNoticeId=id;
-      var sec2=document.getElementById("community");
-      if(sec2) sec2.scrollIntoView();
+    if(REMOTE.mode==="remote"&&sbClient&&isUuidId(id)&&!commHashTried[id]){
+      /* 페이지 창 밖에 있는 글일 수 있으므로 단건 조회를 먼저 시도한다 */
+      commHashTried[id]="fetching";
+      commPendingPost=id;
+      commFetchSinglePost(id).then(function(p){
+        if(p){
+          delete commHashTried[id];
+          if(!REMOTE.posts) REMOTE.posts=[];
+          if(!getPost(id)) REMOTE.posts.push(p);
+          commMaybeOpenFromHash();
+        } else {
+          commHashTried[id]="missing";
+          commShowHashNotice(id);
+        }
+      }).catch(function(){
+        commHashTried[id]="missing";
+        commShowHashNotice(id);
+      });
+      return;
     }
+    if(commHashTried[id]==="fetching") return;
+    /* 조회가 끝났는데도 없는 글이면 삭제됐거나 없는 글로 안내한다 */
+    commShowHashNotice(id);
   } else {
     commPendingPost=id;
   }
@@ -2859,7 +3132,11 @@ function renderThread(){
   h+='<div class="post-actions">'+likeBtnHTML(p)+'<button type="button" class="pact" data-report="'+p.id+'"'+(reported?" disabled":"")+'>'+(reported?"신고 접수됨":"신고")+'</button>'+(jaroIsMyPost(p)?'<button type="button" class="pact" data-manage-post="'+p.id+'">내 글 관리</button>':"")+'</div>';
   h+='</div></div>';
   h+='<h4>답글</h4>';
-  if(!p.replies.length&&!pendingBot[p.id]) h+='<p style="font-size:14px;color:var(--ink2);margin:0">아직 답글이 없어요. 첫 답글을 남겨보세요.</p>';
+  if(!p.replies.length&&!pendingBot[p.id]){
+    if(p.repliesLoading||(REMOTE.mode==="remote"&&isUuidId(p.id)&&!p.repliesLoaded&&replyCountOf(p)>0)) h+='<p style="font-size:14px;color:var(--ink2);margin:0">답글을 불러오는 중…</p>';
+    else if(p.repliesError) h+='<p style="font-size:14px;color:var(--ink2);margin:0">답글을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</p>';
+    else h+='<p style="font-size:14px;color:var(--ink2);margin:0">아직 답글이 없어요. 첫 답글을 남겨보세요.</p>';
+  }
   h+=p.replies.map(function(r){
     var rk=p.id+":"+r.ts, rrep=!!MEMSTORE.reports[rk];
     return '<div class="replyitem" data-reply-item="'+escQ(r.rid||"")+'">'+avatarHTML(r,true)+'<div class="post-main"><div class="post-head"><span class="post-name" style="font-size:14px">'+esc(r.name)+'</span>'+botMark(r)+provMark(r)+verifiedMark(r)+'<span class="post-time">'+fmtTime(r.ts)+'</span></div><p class="post-text">'+esc(r.text)+'</p><div class="post-actions" style="margin-top:4px">'+replyLikeBtnHTML(p,r)+'<button type="button" class="pact" style="font-size:12px" data-report-reply="'+escQ(rk)+'" data-reply-row="'+escQ(r.rid||"")+'"'+(rrep?" disabled":"")+'>'+(rrep?"신고 접수됨":"신고")+'</button>'+(jaroIsMyReply(r)?'<button type="button" class="pact" style="font-size:12px" data-manage-reply="'+escQ(r.rid)+'">내 답글 관리</button>':"")+'</div></div></div>';
@@ -2947,7 +3224,7 @@ function clinicStoryHTML(c){
     h+='<p style="font-size:13.5px;color:var(--ink2);margin:0;line-height:1.65">아직 이 병원에 대한 이야기가 없어요. 궁금한 점을 첫 이야기로 남겨보세요.</p>';
   } else {
     h+=posts.slice(0,3).map(function(p){
-      return '<div class="storymini" data-open-thread="'+p.id+'">'+avatarHTML(p,true)+'<div><div class="stext">'+esc(p.text)+'</div><div class="smeta">'+esc(p.name)+(p.pid&&p.pid!=="me"?' · 자동 안내':'')+' · 답글 '+p.replies.length+'개</div></div></div>';
+      return '<div class="storymini" data-open-thread="'+p.id+'">'+avatarHTML(p,true)+'<div><div class="stext">'+esc(p.text)+'</div><div class="smeta">'+esc(p.name)+(p.pid&&p.pid!=="me"?' · 자동 안내':'')+' · 답글 '+replyCountOf(p)+'개</div></div></div>';
     }).join("");
   }
   h+='<button type="button" class="askbtn" data-askclinic="'+escQ(c.name)+'">이 병원에 대해 이야기하기</button></div>';
