@@ -384,6 +384,8 @@ body.locked{overflow:hidden}
 .likebtn:hover{color:var(--accent-deep)}
 .likebtn.liked{color:var(--accent)}
 .likebtn.liked svg path{fill:var(--accent)}
+.rlikebtn{font-size:12.5px}
+.rlikebtn svg{width:16px;height:16px}
 .feedbar{display:flex;justify-content:flex-end;margin:12px 0 2px}
 .sortseg{display:inline-flex;border:1px solid var(--line2);border-radius:999px;padding:3px;background:var(--paper);gap:2px}
 .sortseg button{border:0;background:transparent;color:var(--ink2);font-size:13px;font-weight:700;padding:7px 14px;border-radius:999px;cursor:pointer;min-height:36px;font-family:inherit}
@@ -1722,6 +1724,7 @@ function sbConnect(){
     if(commSort==="likes") renderFeed();
     updateThreadMeta();
   });
+  loadReplyLikes().then(function(){ refreshAllReplyLikeButtons(); });
   sbFetchAll().catch(function(){
     REMOTE.mode="local"; REMOTE.posts=null; updateModeNote();
     renderFeed();
@@ -1886,6 +1889,63 @@ function toggleLike(id){
   }
 }
 
+/* ---------- 답글 공감(하트) ---------- */
+var RLIKES={counts:{},mine:{},loaded:false};
+function saveMyReplyLikes(){ try{ localStorage.setItem("jaro_my_reply_likes_v1",JSON.stringify(RLIKES.mine)); }catch(e){} }
+try{ RLIKES.mine=JSON.parse(localStorage.getItem("jaro_my_reply_likes_v1")||"{}")||{}; }catch(e){ RLIKES.mine={}; }
+Object.keys(RLIKES.mine).forEach(function(id){ if(RLIKES.mine[id]) RLIKES.counts[id]=1; });
+function replyLikeKey(p,r){ return r.rid||(p.id+":"+r.ts); }
+function replyLikeCount(key){ return RLIKES.counts[key]||0; }
+function loadReplyLikes(){
+  if(!sbClient) return Promise.resolve();
+  var myId=commAnonId();
+  return Promise.all([
+    sbClient.from("jaro_reply_likes").select("reply_id"),
+    sbClient.from("jaro_reply_likes").select("reply_id").eq("anon_id",myId)
+  ]).then(function(rs){
+    if(rs[0].error||rs[1].error) throw (rs[0].error||rs[1].error);
+    var counts={};
+    (rs[0].data||[]).forEach(function(r){ counts[r.reply_id]=(counts[r.reply_id]||0)+1; });
+    var serverMine={};
+    (rs[1].data||[]).forEach(function(r){ serverMine[r.reply_id]=true; });
+    /* 서버에 아직 없는 내 공감(로컬 전용 답글·동기화 실패분)도 개수에 반영한다 */
+    Object.keys(RLIKES.mine).forEach(function(id){ if(RLIKES.mine[id]&&!serverMine[id]) counts[id]=(counts[id]||0)+1; });
+    Object.keys(serverMine).forEach(function(id){ RLIKES.mine[id]=true; });
+    RLIKES.counts=counts; RLIKES.loaded=true; saveMyReplyLikes();
+  }).catch(function(){
+    /* 공감 테이블이 아직 없거나 조회 실패 시 개수 0 기준으로 우아하게 동작한다 */
+  });
+}
+function replyLikeBtnHTML(p,r){
+  var key=replyLikeKey(p,r), c=replyLikeCount(key), m=!!RLIKES.mine[key];
+  return '<button type="button" class="likebtn rlikebtn'+(m?" liked":"")+'" data-rlike="'+escQ(key)+'" data-rlike-rid="'+escQ(r.rid||"")+'" aria-pressed="'+(m?"true":"false")+'" aria-label="답글에 공감하기">'+HEART_SVG+'<span class="likecount">'+(c>0?c:"")+'</span></button>';
+}
+function updateReplyLikeButtons(key){
+  var m=!!RLIKES.mine[key], c=replyLikeCount(key);
+  document.querySelectorAll("[data-rlike]").forEach(function(b){
+    if(b.getAttribute("data-rlike")!==key) return;
+    b.classList.toggle("liked",m);
+    b.setAttribute("aria-pressed",m?"true":"false");
+    var s=b.querySelector(".likecount"); if(s) s.textContent=c>0?String(c):"";
+  });
+}
+function refreshAllReplyLikeButtons(){
+  document.querySelectorAll("[data-rlike]").forEach(function(b){ updateReplyLikeButtons(b.getAttribute("data-rlike")); });
+}
+function toggleReplyLike(key,rid){
+  var mine=!!RLIKES.mine[key];
+  if(mine){ delete RLIKES.mine[key]; RLIKES.counts[key]=Math.max(0,(RLIKES.counts[key]||0)-1); }
+  else { RLIKES.mine[key]=true; RLIKES.counts[key]=(RLIKES.counts[key]||0)+1; }
+  saveMyReplyLikes(); updateReplyLikeButtons(key);
+  /* 낙관적 업데이트 후 서버 동기화. uuid 답글만 동기화하고, 실패해도 화면 상태는 유지한다. */
+  if(sbClient&&isUuidId(rid)){
+    try{
+      if(mine) sbClient.from("jaro_reply_likes").delete().eq("reply_id",rid).eq("anon_id",commAnonId()).then(function(){},function(){});
+      else sbClient.from("jaro_reply_likes").insert({reply_id:rid,anon_id:commAnonId()}).then(function(){},function(){});
+    }catch(e){}
+  }
+}
+
 /* ---------- 작성 폼 접기/펼치기 ---------- */
 function openComposer(focusIt){
   var c=document.getElementById("composer"); if(!c) return;
@@ -1899,14 +1959,13 @@ function closeComposer(){
   var b=document.getElementById("compOpen"); if(b) b.setAttribute("aria-expanded","false");
 }
 function postHTML(p){
-  var reported=!!MEMSTORE.reports[p.id];
   var h='<article class="post" data-post="'+p.id+'">'+avatarHTML(p);
   h+='<div class="post-main"><div class="post-head"><span class="post-name">'+esc(p.name)+'</span>'+botMark(p)+provMark(p)+verifiedMark(p)+'<span class="post-time">'+fmtTime(p.ts)+'</span></div>';
   h+='<p class="post-text clamp3">'+esc(p.text)+'</p>';
   if(p.clinic) h+='<button type="button" class="post-clinic" data-clinic-link="'+escQ(p.clinic)+'">연결된 병원 · '+esc(p.clinic)+'</button>';
   if(p.tags.length) h+='<div class="post-tags">'+p.tags.slice(0,3).map(function(t){return '<span class="ptag">#'+esc(t)+'</span>'}).join("")+'</div>';
   h+='<div class="post-actions">'+likeBtnHTML(p)+'<button type="button" class="pact" data-open-thread="'+p.id+'">'+REPLY_SVG+'답글 '+p.replies.length+'개</button>';
-  h+='<button type="button" class="pact" data-report="'+p.id+'"'+(reported?" disabled":"")+'>'+(reported?"신고 접수됨":"신고")+'</button>'+(jaroIsMyPost(p)?'<button type="button" class="pact" data-manage-post="'+p.id+'">내 글 관리</button>':"")+'</div>';
+  h+=(jaroIsMyPost(p)?'<button type="button" class="pact" data-manage-post="'+p.id+'">내 글 관리</button>':"")+'</div>';
   h+='</div></article>';
   return h;
 }
@@ -2022,8 +2081,6 @@ document.getElementById("feed").addEventListener("click",function(e){
   if(lk){ e.stopPropagation(); toggleLike(lk.getAttribute("data-like")); return; }
   var mg=e.target.closest("[data-manage-post]");
   if(mg){ e.stopPropagation(); if(typeof jaroManagePost==="function") jaroManagePost(mg.getAttribute("data-manage-post")); return; }
-  var rep=e.target.closest("[data-report]");
-  if(rep){ e.stopPropagation(); doReport(rep.getAttribute("data-report"),null,rep.getAttribute("data-report")); renderFeed(); return; }
   var cl=e.target.closest("[data-clinic-link]");
   if(cl){ e.stopPropagation(); openClinicByName(cl.getAttribute("data-clinic-link")); return; }
   var art=e.target.closest("[data-post]");
@@ -2593,7 +2650,7 @@ function renderThread(){
   if(!p.replies.length&&!pendingBot[p.id]) h+='<p style="font-size:14px;color:var(--ink2);margin:0">아직 답글이 없어요. 첫 답글을 남겨보세요.</p>';
   h+=p.replies.map(function(r){
     var rk=p.id+":"+r.ts, rrep=!!MEMSTORE.reports[rk];
-    return '<div class="replyitem">'+avatarHTML(r,true)+'<div class="post-main"><div class="post-head"><span class="post-name" style="font-size:14px">'+esc(r.name)+'</span>'+botMark(r)+provMark(r)+verifiedMark(r)+'<span class="post-time">'+fmtTime(r.ts)+'</span></div><p class="post-text">'+esc(r.text)+'</p><div class="post-actions" style="margin-top:4px"><button type="button" class="pact" style="font-size:12px" data-report-reply="'+escQ(rk)+'" data-reply-row="'+escQ(r.rid||"")+'"'+(rrep?" disabled":"")+'>'+(rrep?"신고 접수됨":"신고")+'</button></div></div></div>';
+    return '<div class="replyitem">'+avatarHTML(r,true)+'<div class="post-main"><div class="post-head"><span class="post-name" style="font-size:14px">'+esc(r.name)+'</span>'+botMark(r)+provMark(r)+verifiedMark(r)+'<span class="post-time">'+fmtTime(r.ts)+'</span></div><p class="post-text">'+esc(r.text)+'</p><div class="post-actions" style="margin-top:4px">'+replyLikeBtnHTML(p,r)+'<button type="button" class="pact" style="font-size:12px" data-report-reply="'+escQ(rk)+'" data-reply-row="'+escQ(r.rid||"")+'"'+(rrep?" disabled":"")+'>'+(rrep?"신고 접수됨":"신고")+'</button></div></div></div>';
   }).join("");
   if(pendingBot[p.id]) h+='<div class="typing"><span class="dot" style="width:8px;height:8px;border-radius:50%;background:var(--faint);display:inline-block"></span>답변을 정리하고 있어요…</div>';
   h+='<div class="replyform"><textarea id="rText" maxlength="600" placeholder="답글을 남겨보세요" aria-label="답글 내용"></textarea><div class="rf-foot"><button type="button" class="btn-primary comp-submit" id="rSubmit">답글 남기기</button></div><p class="comp-err hidden" id="rErr" role="alert"></p></div>';
@@ -2611,6 +2668,9 @@ function renderThread(){
   if(mgBtn) mgBtn.addEventListener("click",function(){ if(typeof jaroManagePost==="function") jaroManagePost(p.id); });
   sheet.querySelectorAll("[data-report-reply]").forEach(function(b){
     b.addEventListener("click",function(){ doReport(p.id,b.getAttribute("data-reply-row")||null,b.getAttribute("data-report-reply")); renderThread(); });
+  });
+  sheet.querySelectorAll("[data-rlike]").forEach(function(b){
+    b.addEventListener("click",function(){ toggleReplyLike(b.getAttribute("data-rlike"),b.getAttribute("data-rlike-rid")); });
   });
   var cl=sheet.querySelector("[data-clinic-link]");
   if(cl) cl.addEventListener("click",function(){ closeThread(); openClinicByName(cl.getAttribute("data-clinic-link")); });
