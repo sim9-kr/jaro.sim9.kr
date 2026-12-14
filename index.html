@@ -373,10 +373,31 @@ body.locked{overflow:hidden}
 .post-clinic{display:inline-flex;margin-top:9px;font-size:12.5px;font-weight:700;color:var(--accent-deep);background:var(--accent-soft);border:0;border-radius:var(--r-sm);padding:5px 10px;cursor:pointer}
 .post-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
 .ptag{font-size:12.5px;color:var(--accent-deep);font-weight:600;background:var(--paper2);border-radius:999px;padding:3px 9px}
-.post-actions{display:flex;gap:18px;margin-top:10px}
+.post-actions{display:flex;flex-wrap:wrap;gap:18px;margin-top:10px;align-items:center}
 .pact{background:none;border:0;color:var(--ink2);font-size:13px;font-weight:600;cursor:pointer;padding:4px 0;display:inline-flex;gap:5px;align-items:center}
 .pact:hover{color:var(--ink)}
 .pact:disabled{color:var(--faint);cursor:default}
+.pact svg{width:16px;height:16px;flex:none}
+.post-text.clamp3{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.likebtn{background:none;border:0;color:var(--ink2);font-size:13px;font-weight:600;cursor:pointer;padding:4px 0;display:inline-flex;gap:5px;align-items:center;font-family:inherit}
+.likebtn svg{width:18px;height:18px;flex:none}
+.likebtn:hover{color:var(--accent-deep)}
+.likebtn.liked{color:var(--accent)}
+.likebtn.liked svg path{fill:var(--accent)}
+.feedbar{display:flex;justify-content:flex-end;margin:12px 0 2px}
+.sortseg{display:inline-flex;border:1px solid var(--line2);border-radius:999px;padding:3px;background:var(--paper);gap:2px}
+.sortseg button{border:0;background:transparent;color:var(--ink2);font-size:13px;font-weight:700;padding:7px 14px;border-radius:999px;cursor:pointer;min-height:36px;font-family:inherit}
+.sortseg button.active{background:var(--ink);color:#fff}
+.composer:not(.open){padding:12px 14px}
+.composer:not(.open) .comp-body{display:none}
+.composer.open .comp-collapsed{display:none}
+.comp-collapsed{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;cursor:pointer;padding:0;text-align:left;font-family:inherit}
+.comp-collapsed-text{flex:1;min-width:0;border:1px solid var(--line);border-radius:999px;background:var(--bg);color:var(--faint);font-size:14.5px;padding:0 16px;min-height:44px;display:flex;align-items:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.comp-collapse-btn{flex:none;background:none;border:0;color:var(--ink2);font-size:13.5px;font-weight:700;cursor:pointer;padding:10px 6px;min-height:44px;font-family:inherit}
+.backbtn{flex:none;width:40px;height:40px;border:1px solid var(--line2);background:var(--paper);border-radius:var(--r-md);cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--ink);padding:0}
+.backbtn svg{width:20px;height:20px}
+.thread-sheet .closebar{gap:10px}
+.closebar-main{flex:1;min-width:0}
 .feedempty{border:1px dashed var(--line2);border-radius:var(--r-lg);padding:30px 20px;text-align:center;color:var(--ink2);background:var(--paper);margin-top:14px}
 .feedempty strong{color:var(--ink);display:block;font-size:16.5px;margin-bottom:6px}
 .feedempty button{margin-top:12px;background:var(--ink);color:#fff;border:0;border-radius:var(--r-md);padding:11px 20px;font-size:14px;font-weight:700;cursor:pointer;min-height:44px}
@@ -594,6 +615,9 @@ body.locked{overflow:hidden}
   .post-tags{margin-top:12px;gap:8px}
   .post-actions{margin-top:12px;gap:20px}
   .pact{padding:8px 0;min-height:44px}
+  .likebtn{padding:8px 0;min-height:44px}
+  .sortseg button{min-height:40px;padding:8px 16px}
+  .feedbar{margin:14px 0 2px}
   .feedempty{padding:32px 20px}
   .aiconfig{margin-top:32px;padding-top:20px}
   .airow{gap:12px}
@@ -777,6 +801,11 @@ body.locked{overflow:hidden}
   <p class="comm-prep">여행을 준비 중이라면 일본에서 쓸 eSIM도 미리 챙겨보세요 — <a href="https://go.saily.site/aff_c?offer_id=101&aff_id=13907" target="_blank" rel="noopener">Saily eSIM</a> · <a href="https://sim9.kr/compare/?country=JP" target="_blank" rel="noopener">SIM9 일본 eSIM 비교</a></p>
   <div class="comm-wrap">
     <div class="composer" id="composer">
+      <button type="button" class="comp-collapsed" id="compOpen" aria-expanded="false" aria-controls="compBody">
+        <span class="avatar" id="myAvatarMini" style="background:#8d8577" aria-hidden="true">나</span>
+        <span class="comp-collapsed-text">무슨 이야기를 나눠볼까요?</span>
+      </button>
+      <div class="comp-body" id="compBody">
       <div class="comp-top">
         <div class="avatar" id="myAvatar" style="background:#8d8577" aria-hidden="true">나</div>
         <input type="text" id="cName" maxlength="12" placeholder="표시 이름 (예: 여행준비중)" aria-label="표시 이름">
@@ -792,12 +821,20 @@ body.locked{overflow:hidden}
       </div>
       <div class="comp-foot">
         <span class="comp-note" id="commModeNote">연결이 불안정해 이 브라우저에만 임시 저장됩니다. 다른 기기에서는 보이지 않습니다.</span>
+        <button type="button" class="comp-collapse-btn" id="compCollapse">접기</button>
         <button type="button" class="btn-primary comp-submit" id="postSubmit">이야기 남기기</button>
       </div>
       <p class="comp-err hidden" id="compErr" role="alert"></p>
+      </div>
     </div>
 
     <div class="tagrow" id="commFilters" role="group" aria-label="주제 필터"></div>
+    <div class="feedbar">
+      <div class="sortseg" role="group" aria-label="글 정렬">
+        <button type="button" data-sort="time" class="active" aria-pressed="true">시간순</button>
+        <button type="button" data-sort="likes" aria-pressed="false">추천순</button>
+      </div>
+    </div>
     <div id="feed" aria-live="polite"></div>
 
   </div>
@@ -1680,6 +1717,11 @@ function sbConnect(){
     REMOTE.mode="local"; REMOTE.posts=null; updateModeNote();
     return;
   }
+  loadLikes().then(function(){
+    refreshAllLikeButtons();
+    if(commSort==="likes") renderFeed();
+    updateThreadMeta();
+  });
   sbFetchAll().catch(function(){
     REMOTE.mode="local"; REMOTE.posts=null; updateModeNote();
     renderFeed();
@@ -1777,14 +1819,93 @@ function postMatchesTag(p,tag){
   return p.text.indexOf(tag)>-1;
 }
 var commTag="all";
+var commSort="time"; /* time=시간순(기본) / likes=추천순(공감 수) */
+
+/* ---------- 공감(하트) ---------- */
+var HEART_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>';
+var REPLY_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>';
+var LIKES={counts:{},mine:{},loaded:false};
+function commAnonId(){ return (typeof jaroDeviceId==="function")?jaroDeviceId():"d-fallback"; }
+function isUuidId(id){ return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(id||"")); }
+function saveMyLikes(){ try{ localStorage.setItem("jaro_my_likes_v1",JSON.stringify(LIKES.mine)); }catch(e){} }
+try{ LIKES.mine=JSON.parse(localStorage.getItem("jaro_my_likes_v1")||"{}")||{}; }catch(e){ LIKES.mine={}; }
+Object.keys(LIKES.mine).forEach(function(id){ if(LIKES.mine[id]) LIKES.counts[id]=1; });
+function likeCount(id){ return LIKES.counts[id]||0; }
+function loadLikes(){
+  if(!sbClient) return Promise.resolve();
+  var myId=commAnonId();
+  return Promise.all([
+    sbClient.from("jaro_post_likes").select("post_id"),
+    sbClient.from("jaro_post_likes").select("post_id").eq("anon_id",myId)
+  ]).then(function(rs){
+    if(rs[0].error||rs[1].error) throw (rs[0].error||rs[1].error);
+    var counts={};
+    (rs[0].data||[]).forEach(function(r){ counts[r.post_id]=(counts[r.post_id]||0)+1; });
+    var serverMine={};
+    (rs[1].data||[]).forEach(function(r){ serverMine[r.post_id]=true; });
+    /* 서버에 아직 없는 내 공감(로컬 전용 글·동기화 실패분)도 개수에 반영한다 */
+    Object.keys(LIKES.mine).forEach(function(id){ if(LIKES.mine[id]&&!serverMine[id]) counts[id]=(counts[id]||0)+1; });
+    Object.keys(serverMine).forEach(function(id){ LIKES.mine[id]=true; });
+    LIKES.counts=counts; LIKES.loaded=true; saveMyLikes();
+  }).catch(function(){
+    /* 공감 테이블이 아직 없거나 조회 실패 시 개수 0 기준으로 우아하게 동작한다 */
+  });
+}
+function likeBtnHTML(p){
+  var c=likeCount(p.id), m=!!LIKES.mine[p.id];
+  return '<button type="button" class="likebtn'+(m?" liked":"")+'" data-like="'+p.id+'" aria-pressed="'+(m?"true":"false")+'" aria-label="공감하기">'+HEART_SVG+'<span class="likecount">'+(c>0?c:"")+'</span></button>';
+}
+function updateLikeButtons(id){
+  var m=!!LIKES.mine[id], c=likeCount(id);
+  document.querySelectorAll('[data-like="'+id+'"]').forEach(function(b){
+    b.classList.toggle("liked",m);
+    b.setAttribute("aria-pressed",m?"true":"false");
+    var s=b.querySelector(".likecount"); if(s) s.textContent=c>0?String(c):"";
+  });
+}
+function refreshAllLikeButtons(){
+  document.querySelectorAll("[data-like]").forEach(function(b){ updateLikeButtons(b.getAttribute("data-like")); });
+}
+function threadMetaText(p){ return fmtTime(p.ts)+" · 답글 "+p.replies.length+"개 · 공감 "+likeCount(p.id); }
+function updateThreadMeta(){
+  var el=document.getElementById("threadMeta"); if(!el) return;
+  if(typeof openThreadId==="undefined"||!openThreadId) return;
+  var p=getPost(openThreadId); if(p) el.textContent=threadMetaText(p);
+}
+function toggleLike(id){
+  var mine=!!LIKES.mine[id];
+  if(mine){ delete LIKES.mine[id]; LIKES.counts[id]=Math.max(0,(LIKES.counts[id]||0)-1); }
+  else { LIKES.mine[id]=true; LIKES.counts[id]=(LIKES.counts[id]||0)+1; }
+  saveMyLikes(); updateLikeButtons(id); updateThreadMeta();
+  /* 낙관적 업데이트 후 서버 동기화. 실패해도 화면 상태는 유지한다. */
+  if(sbClient&&isUuidId(id)){
+    try{
+      if(mine) sbClient.from("jaro_post_likes").delete().eq("post_id",id).eq("anon_id",commAnonId()).then(function(){},function(){});
+      else sbClient.from("jaro_post_likes").insert({post_id:id,anon_id:commAnonId()}).then(function(){},function(){});
+    }catch(e){}
+  }
+}
+
+/* ---------- 작성 폼 접기/펼치기 ---------- */
+function openComposer(focusIt){
+  var c=document.getElementById("composer"); if(!c) return;
+  c.classList.add("open");
+  var b=document.getElementById("compOpen"); if(b) b.setAttribute("aria-expanded","true");
+  if(focusIt) setTimeout(function(){ var t=document.getElementById("cText"); if(t) t.focus({preventScroll:true}); },60);
+}
+function closeComposer(){
+  var c=document.getElementById("composer"); if(!c) return;
+  c.classList.remove("open");
+  var b=document.getElementById("compOpen"); if(b) b.setAttribute("aria-expanded","false");
+}
 function postHTML(p){
   var reported=!!MEMSTORE.reports[p.id];
   var h='<article class="post" data-post="'+p.id+'">'+avatarHTML(p);
   h+='<div class="post-main"><div class="post-head"><span class="post-name">'+esc(p.name)+'</span>'+botMark(p)+provMark(p)+verifiedMark(p)+'<span class="post-time">'+fmtTime(p.ts)+'</span></div>';
-  h+='<p class="post-text">'+esc(p.text)+'</p>';
+  h+='<p class="post-text clamp3">'+esc(p.text)+'</p>';
   if(p.clinic) h+='<button type="button" class="post-clinic" data-clinic-link="'+escQ(p.clinic)+'">연결된 병원 · '+esc(p.clinic)+'</button>';
-  if(p.tags.length) h+='<div class="post-tags">'+p.tags.map(function(t){return '<span class="ptag">#'+esc(t)+'</span>'}).join("")+'</div>';
-  h+='<div class="post-actions"><button type="button" class="pact" data-open-thread="'+p.id+'">답글 '+p.replies.length+'개</button>';
+  if(p.tags.length) h+='<div class="post-tags">'+p.tags.slice(0,3).map(function(t){return '<span class="ptag">#'+esc(t)+'</span>'}).join("")+'</div>';
+  h+='<div class="post-actions">'+likeBtnHTML(p)+'<button type="button" class="pact" data-open-thread="'+p.id+'">'+REPLY_SVG+'답글 '+p.replies.length+'개</button>';
   h+='<button type="button" class="pact" data-report="'+p.id+'"'+(reported?" disabled":"")+'>'+(reported?"신고 접수됨":"신고")+'</button>'+(jaroIsMyPost(p)?'<button type="button" class="pact" data-manage-post="'+p.id+'">내 글 관리</button>':"")+'</div>';
   h+='</div></article>';
   return h;
@@ -1792,13 +1913,15 @@ function postHTML(p){
 function renderFeed(){
   var feed=document.getElementById("feed");
   var posts=allPosts().filter(function(p){return postMatchesTag(p,commTag)});
+  if(commSort==="likes") posts.sort(function(a,b){ var d=likeCount(b.id)-likeCount(a.id); return d!==0?d:b.ts-a.ts; });
   if(!posts.length){
     feed.innerHTML='<div class="feedempty"><strong>아직 이야기가 없습니다.</strong>첫 번째 질문을 남겨보세요.<br><button type="button" id="feedWriteBtn">글쓰기</button></div>';
     var b=document.getElementById("feedWriteBtn");
-    if(b) b.addEventListener("click",function(){ document.getElementById("composer").scrollIntoView({behavior:"smooth"}); setTimeout(function(){document.getElementById("cText").focus({preventScroll:true})},350); });
-    return;
+    if(b) b.addEventListener("click",function(){ openComposer(false); document.getElementById("composer").scrollIntoView({behavior:"smooth"}); setTimeout(function(){document.getElementById("cText").focus({preventScroll:true})},350); });
+  } else {
+    feed.innerHTML=posts.map(postHTML).join("");
   }
-  feed.innerHTML=posts.map(postHTML).join("");
+  if(typeof commMaybeOpenFromHash==="function") commMaybeOpenFromHash();
 }
 function renderCommFilters(){
   var html='<button type="button" class="chipbtn'+(commTag==="all"?" active":"")+'" data-ctag="all" aria-pressed="'+(commTag==="all"?"true":"false")+'">전체</button>';
@@ -1823,7 +1946,16 @@ var compTags={};
   ct.innerHTML=COMM_TAGS.map(function(t){return '<button type="button" class="tchip" data-ct="'+t+'" aria-pressed="false">#'+t+'</button>'}).join("");
   ct.querySelectorAll("[data-ct]").forEach(function(b){
     b.addEventListener("click",function(){
-      var t=b.getAttribute("data-ct"); compTags[t]=!compTags[t]; b.classList.toggle("active",!!compTags[t]); b.setAttribute("aria-pressed",compTags[t]?"true":"false");
+      var t=b.getAttribute("data-ct");
+      if(!compTags[t]){
+        var selected=Object.keys(compTags).filter(function(k){return compTags[k]}).length;
+        if(selected>=3){
+          var err=document.getElementById("compErr");
+          err.textContent="주제 태그는 3개까지 고를 수 있어요."; err.classList.remove("hidden");
+          return;
+        }
+      }
+      compTags[t]=!compTags[t]; b.classList.toggle("active",!!compTags[t]); b.setAttribute("aria-pressed",compTags[t]?"true":"false");
     });
   });
   var sel=document.getElementById("cClinic");
@@ -1834,9 +1966,12 @@ var compTags={};
   if(MEMSTORE.nick) nameInput.value=MEMSTORE.nick;
   function syncMyAvatar(){
     var n=nameInput.value.trim();
-    var av=document.getElementById("myAvatar");
-    av.textContent=n?n.charAt(0):"나";
-    av.style.background=n?USER_COLORS[(function(){var h=0;for(var i=0;i<n.length;i++)h=(h*31+n.charCodeAt(i))>>>0;return h})()%USER_COLORS.length]:"#8d8577";
+    var bg=n?USER_COLORS[(function(){var h=0;for(var i=0;i<n.length;i++)h=(h*31+n.charCodeAt(i))>>>0;return h})()%USER_COLORS.length]:"#8d8577";
+    ["myAvatar","myAvatarMini"].forEach(function(id){
+      var av=document.getElementById(id); if(!av) return;
+      av.textContent=n?n.charAt(0):"나";
+      av.style.background=bg;
+    });
   }
   nameInput.addEventListener("input",function(){ MEMSTORE.nick=nameInput.value.trim(); storeSave(); syncMyAvatar(); });
   syncMyAvatar();
@@ -1859,6 +1994,7 @@ var compTags={};
     compTags={}; ct.querySelectorAll("[data-ct]").forEach(function(b){b.classList.remove("active"); b.setAttribute("aria-pressed","false");});
     sel.value="";
     function afterPost(saved){
+      closeComposer();
       if(commTag!=="all"&&!postMatchesTag(saved,commTag)){ commTag="all"; renderCommFilters(); }
       renderFeed();
       openThread(saved.id);
@@ -1882,6 +2018,8 @@ var compTags={};
 
 /* 피드 클릭 위임 */
 document.getElementById("feed").addEventListener("click",function(e){
+  var lk=e.target.closest("[data-like]");
+  if(lk){ e.stopPropagation(); toggleLike(lk.getAttribute("data-like")); return; }
   var mg=e.target.closest("[data-manage-post]");
   if(mg){ e.stopPropagation(); if(typeof jaroManagePost==="function") jaroManagePost(mg.getAttribute("data-manage-post")); return; }
   var rep=e.target.closest("[data-report]");
@@ -1897,6 +2035,20 @@ function openClinicByName(name){
 renderCommFilters();
 renderFeed();
 sbConnect();
+/* 작성 폼 접기/펼치기 · 정렬 컨트롤 */
+document.getElementById("compOpen").addEventListener("click",function(){ openComposer(true); });
+document.getElementById("compCollapse").addEventListener("click",function(){ closeComposer(); });
+document.querySelectorAll("[data-sort]").forEach(function(b){
+  b.addEventListener("click",function(){
+    commSort=b.getAttribute("data-sort");
+    document.querySelectorAll("[data-sort]").forEach(function(x){
+      var on=x.getAttribute("data-sort")===commSort;
+      x.classList.toggle("active",on);
+      x.setAttribute("aria-pressed",on?"true":"false");
+    });
+    renderFeed();
+  });
+});
 </script>
 <script>
 /* ---------- 티어형 접근: Tier 0 게스트 / Tier 1 기기 익명 / Tier 2 소셜 로그인 / Tier 3 검증 ---------- */
@@ -2380,28 +2532,62 @@ setTimeout(function(){ jaroRefreshVerifiedBadges(); },1500);
 </script>
 <script>
 /* ---------- 스레드 뷰 ---------- */
+/* ---------- 글 상세 뷰 (해시 라우팅 #post/<id>) ---------- */
 var openThreadId=null;
 var pendingBot={};
+var commPendingPost=null;
+function commPostHashId(){
+  var m=/^#post\/(.+)$/.exec(location.hash||"");
+  return m?decodeURIComponent(m[1]):null;
+}
 function openThread(id){
   openThreadId=id;
   renderThread();
   document.getElementById("threadOverlay").classList.add("open");
   document.body.classList.add("locked");
+  if(commPostHashId()!==id) location.hash="post/"+encodeURIComponent(id);
 }
 function closeThread(){
   openThreadId=null;
   document.getElementById("threadOverlay").classList.remove("open");
   document.body.classList.remove("locked");
+  if(commPostHashId()){
+    try{ history.replaceState(null,"","#community"); }catch(e){}
+  }
 }
+function commMaybeOpenFromHash(){
+  var id=commPostHashId()||commPendingPost;
+  if(!id||openThreadId===id) return;
+  if(getPost(id)){
+    commPendingPost=null;
+    var sec=document.getElementById("community");
+    if(sec) sec.scrollIntoView();
+    openThread(id);
+  } else {
+    commPendingPost=id;
+  }
+}
+window.addEventListener("hashchange",function(){
+  var id=commPostHashId();
+  if(id){
+    if(openThreadId!==id) commMaybeOpenFromHash();
+  } else if(openThreadId){
+    /* 브라우저 뒤로가기로 해시가 바뀌면 상세만 닫는다 */
+    openThreadId=null;
+    document.getElementById("threadOverlay").classList.remove("open");
+    document.body.classList.remove("locked");
+  }
+});
 document.getElementById("threadOverlay").addEventListener("click",function(e){ if(e.target===this) closeThread(); });
+commMaybeOpenFromHash();
 function renderThread(){
   var p=getPost(openThreadId); if(!p) return;
   var reported=!!MEMSTORE.reports[p.id];
-  var h='<div class="closebar"><div><h3 id="threadTitle">이야기</h3><div class="loc">'+fmtTime(p.ts)+' · 답글 '+p.replies.length+'개</div></div><button type="button" class="iconbtn" id="threadClose" aria-label="닫기">×</button></div>';
-  h+='<div class="orig" style="display:flex;gap:12px;margin-top:16px">'+avatarHTML(p)+'<div class="post-main"><div class="post-head"><span class="post-name">'+esc(p.name)+'</span>'+botMark(p)+provMark(p)+verifiedMark(p)+'</div><p class="post-text">'+esc(p.text)+'</p>';
+  var h='<div class="closebar"><button type="button" class="backbtn" id="threadBack" aria-label="목록으로 돌아가기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><div class="closebar-main"><h3 id="threadTitle">이야기</h3><div class="loc" id="threadMeta">'+threadMetaText(p)+'</div></div><button type="button" class="iconbtn" id="threadClose" aria-label="닫기">×</button></div>';
+  h+='<div class="orig" style="display:flex;gap:12px;margin-top:16px">'+avatarHTML(p)+'<div class="post-main"><div class="post-head"><span class="post-name">'+esc(p.name)+'</span>'+botMark(p)+provMark(p)+verifiedMark(p)+'<span class="post-time">'+fmtTime(p.ts)+'</span></div><p class="post-text">'+esc(p.text)+'</p>';
   if(p.clinic) h+='<button type="button" class="post-clinic" data-clinic-link="'+escQ(p.clinic)+'">연결된 병원 · '+esc(p.clinic)+'</button>';
-  if(p.tags.length) h+='<div class="post-tags">'+p.tags.map(function(t){return '<span class="ptag">#'+esc(t)+'</span>'}).join("")+'</div>';
-  h+='<div class="post-actions"><button type="button" class="pact" data-report="'+p.id+'"'+(reported?" disabled":"")+'>'+(reported?"신고 접수됨":"신고")+'</button>'+(jaroIsMyPost(p)?'<button type="button" class="pact" data-manage-post="'+p.id+'">내 글 관리</button>':"")+'</div>';
+  if(p.tags.length) h+='<div class="post-tags">'+p.tags.slice(0,3).map(function(t){return '<span class="ptag">#'+esc(t)+'</span>'}).join("")+'</div>';
+  h+='<div class="post-actions">'+likeBtnHTML(p)+'<button type="button" class="pact" data-report="'+p.id+'"'+(reported?" disabled":"")+'>'+(reported?"신고 접수됨":"신고")+'</button>'+(jaroIsMyPost(p)?'<button type="button" class="pact" data-manage-post="'+p.id+'">내 글 관리</button>':"")+'</div>';
   h+='</div></div>';
   h+='<h4>답글</h4>';
   if(!p.replies.length&&!pendingBot[p.id]) h+='<p style="font-size:14px;color:var(--ink2);margin:0">아직 답글이 없어요. 첫 답글을 남겨보세요.</p>';
@@ -2415,6 +2601,9 @@ function renderThread(){
   var sheet=document.getElementById("threadSheet");
   sheet.innerHTML=h;
   document.getElementById("threadClose").addEventListener("click",closeThread);
+  document.getElementById("threadBack").addEventListener("click",closeThread);
+  var likeBtn=sheet.querySelector("[data-like]");
+  if(likeBtn) likeBtn.addEventListener("click",function(){ toggleLike(p.id); });
   sheet.querySelector("[data-report]").addEventListener("click",function(){
     doReport(p.id,null,p.id); renderThread(); renderFeed();
   });
