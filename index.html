@@ -1693,7 +1693,16 @@ function sbRowToReply(row){
   return {rid:row.id,pid:row.persona_id||(row.author_kind==="user"?"me":null),name:row.author_name||"",text:row.body||"",ts:Date.parse(row.created_at)||Date.now(),provider:row.provider||null,user_id:row.user_id||null};
 }
 function sbFetchAll(){
-  return sbClient.from("jaro_posts").select("*").order("created_at",{ascending:false})
+  /* password_hash가 클라이언트로 내려오지 않도록 필요한 컬럼만 조회한다 */
+  var postCols="id,author_name,author_kind,persona_id,body,tags,clinic_name,region,created_at,is_bot,is_pinned,provider,user_id,anon_id";
+  return sbClient.from("jaro_posts").select(postCols).order("created_at",{ascending:false})
+  .then(function(res){
+    if(res.error){
+      /* provider/user_id/anon_id 컬럼이 없는 DB에서는 기본 컬럼만으로 다시 조회한다 */
+      return sbClient.from("jaro_posts").select("id,author_name,author_kind,persona_id,body,tags,clinic_name,region,created_at,is_bot,is_pinned").order("created_at",{ascending:false});
+    }
+    return res;
+  })
   .then(function(res){
     if(res.error) throw res.error;
     var rows=res.data||[];
@@ -1702,7 +1711,16 @@ function sbFetchAll(){
       REMOTE.mode="local"; REMOTE.posts=null; updateModeNote(); renderFeed();
       return;
     }
-    return sbClient.from("jaro_replies").select("*").order("created_at",{ascending:true})
+    /* password_hash가 클라이언트로 내려오지 않도록 필요한 컬럼만 조회한다 */
+    var replyCols="id,post_id,persona_id,author_kind,author_name,body,created_at,provider,user_id";
+    return sbClient.from("jaro_replies").select(replyCols).order("created_at",{ascending:true})
+    .then(function(rres){
+      if(rres.error){
+        /* provider/user_id 컬럼이 없는 DB에서는 기본 컬럼만으로 다시 조회한다 */
+        return sbClient.from("jaro_replies").select("id,post_id,persona_id,author_kind,author_name,body,created_at").order("created_at",{ascending:true});
+      }
+      return rres;
+    })
     .then(function(rres){
       if(rres.error) throw rres.error;
       var byPost={};
@@ -1734,9 +1752,11 @@ function sbInsertPost(post){
   var base={author_name:post.name,author_kind:"user",persona_id:null,body:post.text,tags:post.tags,clinic_name:post.clinic,region:regionOfClinic(post.clinic)};
   var full={author_name:base.author_name,author_kind:"user",persona_id:null,body:base.body,tags:base.tags,clinic_name:base.clinic_name,region:base.region,password_hash:post.password_hash||null,anon_id:post.anon_id||null,provider:post.provider||null,user_id:post.user_id||null};
   function doInsert(row){
-    return sbClient.from("jaro_posts").insert(row).select().single().then(function(res){
+    /* 반환 행에도 password_hash가 실리지 않도록 필요한 컬럼만 받는다 */
+    return sbClient.from("jaro_posts").insert(row).select("id,author_name,author_kind,persona_id,body,tags,clinic_name,created_at").single().then(function(res){
       if(res.error) throw res.error;
       var np=sbRowToPost(res.data,[]);
+      np.provider=post.provider||null; np.anon_id=post.anon_id||null; np.user_id=post.user_id||null;
       REMOTE.posts.unshift(np);
       return np;
     });
@@ -1746,16 +1766,20 @@ function sbInsertPost(post){
 }
 function sbInsertReply(postId,reply){
   /* 봇 답글은 브라우저에서 INSERT하지 않는다(Worker가 서버 측에서 삽입). 이 경로는 사용자 답글(pid "me") 전용이다. */
-  return sbClient.from("jaro_replies").insert({
-    post_id:postId,author_name:reply.name,author_kind:"user",
-    persona_id:null,body:reply.text
-  }).select().single().then(function(res){
-    if(res.error) throw res.error;
-    var nr=sbRowToReply(res.data);
-    nr.provider=reply.provider||null; nr.user_id=reply.user_id||null; nr.verified=!!reply.verified;
-    if(REMOTE.posts) for(var i=0;i<REMOTE.posts.length;i++) if(REMOTE.posts[i].id===postId){ REMOTE.posts[i].replies.push(nr); break; }
-    return nr;
-  });
+  var base={post_id:postId,author_name:reply.name,author_kind:"user",persona_id:null,body:reply.text};
+  var full={post_id:base.post_id,author_name:base.author_name,author_kind:"user",persona_id:null,body:base.body,password_hash:reply.password_hash||null};
+  function doInsert(row){
+    /* 반환 행에도 password_hash가 실리지 않도록 필요한 컬럼만 받는다 */
+    return sbClient.from("jaro_replies").insert(row).select("id,post_id,persona_id,author_kind,author_name,body,created_at").single().then(function(res){
+      if(res.error) throw res.error;
+      var nr=sbRowToReply(res.data);
+      nr.provider=reply.provider||null; nr.user_id=reply.user_id||null; nr.verified=!!reply.verified;
+      if(REMOTE.posts) for(var i=0;i<REMOTE.posts.length;i++) if(REMOTE.posts[i].id===postId){ REMOTE.posts[i].replies.push(nr); break; }
+      return nr;
+    });
+  }
+  /* password_hash 컬럼 적용 전 DB에서는 실패하므로, 그 경우 기본 컬럼만으로 다시 시도한다 */
+  return doInsert(full).catch(function(){ return doInsert(base); });
 }
 function doReport(postId,replyRowId,uiKey){
   MEMSTORE.reports[uiKey]=true; storeSave();
@@ -1775,6 +1799,9 @@ function provMark(p){ if(!p||!p.provider) return ""; var label=(typeof jaroProvi
 function verifiedMark(p){ if(!p) return ""; var v=!!p.verified; if(!v&&p.user_id&&typeof jaroVerifiedMap!=="undefined"&&jaroVerifiedMap[p.user_id]) v=true; if(!v&&typeof JARO_AUTH!=="undefined"&&JARO_AUTH.verified&&JARO_AUTH.user&&p.user_id===JARO_AUTH.user.id) v=true; return v?'<span class="verifiedbadge">검증된 방문</span>':""; }
 function jaroMyPosts(){ try{ return JSON.parse(localStorage.getItem("jaro_my_posts_v1")||"{}"); }catch(e){ return {}; } }
 function jaroIsMyPost(p){ if(!p||!p.id) return false; var m=jaroMyPosts(); if(m[p.id]) return true; for(var i=0;i<MEMSTORE.posts.length;i++) if(MEMSTORE.posts[i].id===p.id) return true; return false; }
+function jaroMyReplies(){ try{ return JSON.parse(localStorage.getItem("jaro_my_replies_v1")||"{}"); }catch(e){ return {}; } }
+function jaroRegisterMyReply(replyId,hash){ if(!replyId) return; try{ var m=jaroMyReplies(); m[replyId]={hash:hash||null}; localStorage.setItem("jaro_my_replies_v1",JSON.stringify(m)); }catch(e){} }
+function jaroIsMyReply(r){ return !!(r&&r.rid&&jaroMyReplies()[r.rid]); }
 function avatarHTML(p,sm){ return '<div class="avatar'+(sm?" sm":"")+'" style="background:'+authorColor(p)+'" aria-hidden="true">'+escQ(initialOf(p.name))+'</div>'; }
 function fmtTime(ts){
   var d=new Date(ts), now=new Date();
@@ -1809,10 +1836,12 @@ function addReplyLocal(postId,reply){
 function addReplyTo(postId,reply){
   if(REMOTE.mode==="remote"&&sbClient){
     return sbInsertReply(postId,reply).catch(function(){
-      /* 원격 저장 실패 시 이 브라우저에라도 남긴다 */
+      /* 원격 저장 실패 시 이 브라우저에라도 남긴다. 해시는 로컬 등록에만 두고 답글 객체에는 남기지 않는다. */
+      delete reply.password_hash;
       if(REMOTE.posts) for(var i=0;i<REMOTE.posts.length;i++) if(REMOTE.posts[i].id===postId){ REMOTE.posts[i].replies.push(reply); break; }
     });
   }
+  delete reply.password_hash;
   addReplyLocal(postId,reply);
   return Promise.resolve();
 }
@@ -2575,6 +2604,104 @@ function jaroManagePost(postId){
   });
 }
 
+/* ---------- 내 답글 관리 (비밀번호 해시 대조) ---------- */
+function jaroManageReply(postId,replyId){
+  var p=getPost(postId); if(!p) return;
+  var r=null;
+  for(var i=0;i<p.replies.length;i++) if(p.replies[i].rid===replyId){ r=p.replies[i]; break; }
+  if(!r) return;
+  var old=document.getElementById("manageReplyBox");
+  if(old) old.remove();
+  var host=document.querySelector('[data-reply-item="'+replyId+'"] .post-main');
+  if(!host) return;
+  /* 로컬 저장 답글인지 확인한다 (내 글의 답글 또는 시드 글의 답글) */
+  var localList=null;
+  for(var j=0;j<MEMSTORE.posts.length;j++) if(MEMSTORE.posts[j].id===postId) localList=MEMSTORE.posts[j].replies;
+  if(!localList&&MEMSTORE.seedReplies[postId]) localList=MEMSTORE.seedReplies[postId];
+  var isLocal=false;
+  if(localList) for(var k=0;k<localList.length;k++) if(localList[k].rid===replyId) isLocal=true;
+  var isServer=!isLocal&&isUuidId(replyId);
+  var reg=jaroMyReplies()[replyId]||null;
+  var div=document.createElement("div");
+  div.id="manageReplyBox"; div.className="managebox";
+  var h='<p class="tier-note"><strong>내 답글 관리</strong> — '+(isServer?"이 답글은 서버에 저장된 답글입니다. 비밀번호를 입력하면 바로 수정·삭제할 수 있어요.":"이 답글은 이 브라우저에만 저장된 답글입니다.")+'</p>';
+  if(reg&&reg.hash){
+    h+='<input type="password" id="manageReplyPw" placeholder="답글 비밀번호 입력" autocomplete="off" maxlength="32">';
+    h+='<div class="field-row"><button type="button" class="btn-primary" id="manageReplyEditBtn">수정하기</button><button type="button" class="btn-ghost" id="manageReplyDelBtn">삭제하기</button><button type="button" class="btn-ghost" id="manageReplyCloseBtn">닫기</button></div>';
+    h+='<div id="manageReplyEditArea"></div><p class="comp-err hidden" id="manageReplyErr" role="alert"></p><p class="tier-note" id="manageReplyOk" style="display:none"></p>';
+  } else {
+    h+='<p class="tier-note">이 답글에는 비밀번호가 없어 본인 확인이 안 됩니다. 삭제가 필요하면 신고 기능을 이용해 주세요.</p><button type="button" class="btn-ghost" id="manageReplyCloseBtn">닫기</button>';
+  }
+  div.innerHTML=h;
+  host.appendChild(div);
+  div.scrollIntoView({behavior:"smooth",block:"nearest"});
+  document.getElementById("manageReplyCloseBtn").addEventListener("click",function(){ div.remove(); });
+  if(!reg||!reg.hash) return;
+  function showErr(t){ var e=document.getElementById("manageReplyErr"); if(e){ e.textContent=t; e.classList.remove("hidden"); } }
+  function showOk(t){ var o=document.getElementById("manageReplyOk"); if(o){ o.textContent=t; o.style.display="block"; } var e=document.getElementById("manageReplyErr"); if(e) e.classList.add("hidden"); }
+  function checkPw(cb){
+    var pw=document.getElementById("manageReplyPw").value||"";
+    if(!pw){ showErr("답글 비밀번호를 입력해 주세요."); return; }
+    jaroSha256(pw).then(function(hash){ if(hash&&hash===reg.hash) cb(hash); else showErr("비밀번호가 맞지 않습니다."); });
+  }
+  function unregister(){ try{ var m=jaroMyReplies(); delete m[replyId]; localStorage.setItem("jaro_my_replies_v1",JSON.stringify(m)); }catch(e){} }
+  document.getElementById("manageReplyEditBtn").addEventListener("click",function(){
+    checkPw(function(hash){
+      var area=document.getElementById("manageReplyEditArea");
+      area.innerHTML='<textarea id="manageReplyText" maxlength="600">'+esc(r.text)+'</textarea><button type="button" class="btn-primary" id="manageReplySaveBtn">수정 저장</button>';
+      document.getElementById("manageReplySaveBtn").addEventListener("click",function(){
+        var nt=document.getElementById("manageReplyText").value.trim();
+        if(!nt){ showErr("수정할 내용을 입력해 주세요."); return; }
+        if(nt.length>600){ showErr("답글은 600자까지 쓸 수 있어요."); return; }
+        function doneEdit(){
+          r.text=nt;
+          showOk("수정했어요.");
+          setTimeout(function(){ renderThread(); renderFeed(); },800);
+        }
+        if(isServer&&sbClient){
+          sbClient.rpc("jaro_update_reply",{p_id:replyId,p_pw_hash:hash,p_body:nt}).then(function(res){
+            if(res.error){ showErr("수정에 실패했어요. 잠시 뒤 다시 시도해 주세요."); return; }
+            if(res.data===true) doneEdit();
+            else showErr("비밀번호가 맞지 않습니다.");
+          }).catch(function(){ showErr("수정에 실패했어요. 잠시 뒤 다시 시도해 주세요."); });
+        } else if(isServer){
+          showErr("수정에 실패했어요. 잠시 뒤 다시 시도해 주세요.");
+        } else {
+          if(isLocal&&localList) for(var i=0;i<localList.length;i++) if(localList[i].rid===replyId){ localList[i].text=nt; break; }
+          if(isLocal) storeSave();
+          doneEdit();
+        }
+      });
+    });
+  });
+  document.getElementById("manageReplyDelBtn").addEventListener("click",function(){
+    checkPw(function(hash){
+      function doneDelete(){
+        p.replies=p.replies.filter(function(x){ return x.rid!==replyId; });
+        unregister();
+        renderThread(); renderFeed();
+      }
+      if(isServer&&sbClient){
+        sbClient.rpc("jaro_delete_reply",{p_id:replyId,p_pw_hash:hash}).then(function(res){
+          if(res.error){ showErr("삭제에 실패했어요. 잠시 뒤 다시 시도해 주세요."); return; }
+          if(res.data===true) doneDelete();
+          else showErr("비밀번호가 맞지 않습니다.");
+        }).catch(function(){ showErr("삭제에 실패했어요. 잠시 뒤 다시 시도해 주세요."); });
+      } else if(isServer){
+        showErr("삭제에 실패했어요. 잠시 뒤 다시 시도해 주세요.");
+      } else {
+        if(isLocal&&localList){
+          var kept=localList.filter(function(x){ return x.rid!==replyId; });
+          localList.length=0;
+          kept.forEach(function(x){ localList.push(x); });
+          storeSave();
+        }
+        doneDelete();
+      }
+    });
+  });
+}
+
 /* ---------- 전역 클릭 위임 · 오버레이 닫기 · 초기화 ---------- */
 document.addEventListener("click",function(e){
   var f=e.target.closest("[data-fav]");
@@ -2661,10 +2788,10 @@ function renderThread(){
   if(!p.replies.length&&!pendingBot[p.id]) h+='<p style="font-size:14px;color:var(--ink2);margin:0">아직 답글이 없어요. 첫 답글을 남겨보세요.</p>';
   h+=p.replies.map(function(r){
     var rk=p.id+":"+r.ts, rrep=!!MEMSTORE.reports[rk];
-    return '<div class="replyitem">'+avatarHTML(r,true)+'<div class="post-main"><div class="post-head"><span class="post-name" style="font-size:14px">'+esc(r.name)+'</span>'+botMark(r)+provMark(r)+verifiedMark(r)+'<span class="post-time">'+fmtTime(r.ts)+'</span></div><p class="post-text">'+esc(r.text)+'</p><div class="post-actions" style="margin-top:4px">'+replyLikeBtnHTML(p,r)+'<button type="button" class="pact" style="font-size:12px" data-report-reply="'+escQ(rk)+'" data-reply-row="'+escQ(r.rid||"")+'"'+(rrep?" disabled":"")+'>'+(rrep?"신고 접수됨":"신고")+'</button></div></div></div>';
+    return '<div class="replyitem" data-reply-item="'+escQ(r.rid||"")+'">'+avatarHTML(r,true)+'<div class="post-main"><div class="post-head"><span class="post-name" style="font-size:14px">'+esc(r.name)+'</span>'+botMark(r)+provMark(r)+verifiedMark(r)+'<span class="post-time">'+fmtTime(r.ts)+'</span></div><p class="post-text">'+esc(r.text)+'</p><div class="post-actions" style="margin-top:4px">'+replyLikeBtnHTML(p,r)+'<button type="button" class="pact" style="font-size:12px" data-report-reply="'+escQ(rk)+'" data-reply-row="'+escQ(r.rid||"")+'"'+(rrep?" disabled":"")+'>'+(rrep?"신고 접수됨":"신고")+'</button>'+(jaroIsMyReply(r)?'<button type="button" class="pact" style="font-size:12px" data-manage-reply="'+escQ(r.rid)+'">내 답글 관리</button>':"")+'</div></div></div>';
   }).join("");
   if(pendingBot[p.id]) h+='<div class="typing"><span class="dot" style="width:8px;height:8px;border-radius:50%;background:var(--faint);display:inline-block"></span>답변을 정리하고 있어요…</div>';
-  h+='<div class="replyform"><textarea id="rText" maxlength="600" placeholder="답글을 남겨보세요" aria-label="답글 내용"></textarea><div class="rf-foot"><button type="button" class="btn-primary comp-submit" id="rSubmit">답글 남기기</button></div><p class="comp-err hidden" id="rErr" role="alert"></p></div>';
+  h+='<div class="replyform"><textarea id="rText" maxlength="600" placeholder="답글을 남겨보세요" aria-label="답글 내용"></textarea><div class="pwrow"><input type="password" id="rPw" maxlength="32" placeholder="답글 비밀번호 (선택 · 수정·삭제용, 4자 이상)" aria-label="답글 비밀번호" autocomplete="off"><span class="pw-note">비밀번호는 암호화(해시)돼 저장되며, 답글 수정·삭제 때만 씁니다.</span></div><div class="rf-foot"><button type="button" class="btn-primary comp-submit" id="rSubmit">답글 남기기</button></div><p class="comp-err hidden" id="rErr" role="alert"></p></div>';
   h+='<p class="thread-note">커뮤니티 글은 이용자 개인의 의견과 공개 정보 정리이며, 의료 조언이 아닙니다. 처방 여부와 용량은 진료 의사가 결정합니다.</p>';
   var sheet=document.getElementById("threadSheet");
   sheet.innerHTML=h;
@@ -2683,18 +2810,32 @@ function renderThread(){
   sheet.querySelectorAll("[data-rlike]").forEach(function(b){
     b.addEventListener("click",function(){ toggleReplyLike(b.getAttribute("data-rlike"),b.getAttribute("data-rlike-rid")); });
   });
+  sheet.querySelectorAll("[data-manage-reply]").forEach(function(b){
+    b.addEventListener("click",function(){ if(typeof jaroManageReply==="function") jaroManageReply(p.id,b.getAttribute("data-manage-reply")); });
+  });
   var cl=sheet.querySelector("[data-clinic-link]");
   if(cl) cl.addEventListener("click",function(){ closeThread(); openClinicByName(cl.getAttribute("data-clinic-link")); });
   document.getElementById("rSubmit").addEventListener("click",function(){
     var err=document.getElementById("rErr");
     var text=document.getElementById("rText").value.trim();
     if(!text){ err.textContent="답글을 입력해 주세요."; err.classList.remove("hidden"); return; }
+    var pwEl=document.getElementById("rPw");
+    var pw=pwEl?pwEl.value:"";
+    if(pw&&pw.length<4){ err.textContent="답글 비밀번호는 4자 이상으로 정해 주세요. 비워 두면 비밀번호 없이 작성됩니다."; err.classList.remove("hidden"); if(pwEl) pwEl.focus(); return; }
     if(typeof jaroCheckPostRate==="function"&&!jaroCheckPostRate(err)) return;
+    err.classList.add("hidden");
     var name=(document.getElementById("cName").value.trim())||MEMSTORE.nick||"익명 이용자";
-    addReplyTo(p.id,{pid:"me",name:name,text:text,ts:Date.now(),anon_id:(typeof jaroDeviceId==="function"?jaroDeviceId():null),provider:(typeof JARO_AUTH!=="undefined"&&JARO_AUTH.provider)||null,user_id:(typeof JARO_AUTH!=="undefined"&&JARO_AUTH.user?JARO_AUTH.user.id:null),verified:(typeof JARO_AUTH!=="undefined"?!!JARO_AUTH.verified:false)}).then(function(){
-      renderThread(); renderFeed();
-    });
-    scheduleBotReply(p.id,text);
+    var reply={rid:"r"+Date.now().toString(36)+Math.random().toString(36).slice(2,8),pid:"me",name:name,text:text,ts:Date.now(),anon_id:(typeof jaroDeviceId==="function"?jaroDeviceId():null),provider:(typeof JARO_AUTH!=="undefined"&&JARO_AUTH.provider)||null,user_id:(typeof JARO_AUTH!=="undefined"&&JARO_AUTH.user?JARO_AUTH.user.id:null),verified:(typeof JARO_AUTH!=="undefined"?!!JARO_AUTH.verified:false)};
+    function saveReply(hash){
+      if(hash) reply.password_hash=hash;
+      addReplyTo(p.id,reply).then(function(saved){
+        jaroRegisterMyReply((saved&&saved.rid)||reply.rid,hash||null);
+        renderThread(); renderFeed();
+      });
+      scheduleBotReply(p.id,text);
+    }
+    if(pw&&typeof jaroSha256==="function"){ jaroSha256(pw).then(function(hash){ saveReply(hash); }); }
+    else { saveReply(null); }
   });
 }
 document.addEventListener("keydown",function(e){ if(e.key==="Escape") closeThread(); });
