@@ -468,6 +468,22 @@ body.locked{overflow:hidden}
 .replyform .rf-foot{display:flex;justify-content:flex-end;align-items:center;gap:10px;margin-top:10px}
 .post-imgwrap{display:block;aspect-ratio:16/10;overflow:hidden;border-radius:var(--r-md);margin-top:10px;background:var(--bg);border:1px solid var(--line)}
 .post-imgwrap img{width:100%;height:100%;object-fit:cover;display:block}
+.post-link{color:var(--accent-deep);text-decoration:underline;text-underline-offset:2px;word-break:break-all}
+.yt-embed{position:relative;aspect-ratio:16/9;overflow:hidden;border-radius:var(--r-md);margin-top:10px;background:#111;border:1px solid var(--line)}
+.yt-embed img,.yt-embed iframe{width:100%;height:100%;display:block;border:0}
+.yt-embed img{object-fit:cover}
+.yt-thumb{position:absolute;inset:0;width:100%;height:100%;padding:0;border:0;background:none;cursor:pointer}
+.yt-play{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:58px;height:42px;border-radius:12px;background:rgba(20,18,16,.78);display:flex;align-items:center;justify-content:center;pointer-events:none}
+.yt-play svg{width:24px;height:24px;fill:#fff;margin-left:2px}
+.yt-note{font-size:12px;color:var(--faint);line-height:1.5}
+.linkcard{display:flex;gap:12px;align-items:stretch;border:1px solid var(--line);border-radius:var(--r-md);background:var(--paper);padding:12px;margin-top:10px;text-decoration:none;color:inherit;min-width:0}
+.linkcard:hover{border-color:var(--line2)}
+.linkcard-thumb{flex:none;width:96px;aspect-ratio:16/10;overflow:hidden;border-radius:calc(var(--r-md) - 4px);background:var(--bg);border:1px solid var(--line)}
+.linkcard-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.linkcard-body{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center}
+.linkcard-title{font-size:14.5px;font-weight:700;line-height:1.45;color:var(--ink);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
+.linkcard-desc{font-size:13px;line-height:1.55;color:var(--ink2);margin-top:4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
+.linkcard-domain{font-size:12px;color:var(--faint);margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .replyitem.child{margin-left:34px}
 .replyitem.deleted .post-text{color:var(--faint)}
 .childform{margin-top:12px;border-top:1px dashed var(--line);padding-top:12px}
@@ -850,7 +866,7 @@ body.locked{overflow:hidden}
         <input type="password" id="cPw" maxlength="32" placeholder="글 비밀번호 (선택 · 수정·삭제용, 4자 이상)" aria-label="글 비밀번호" autocomplete="off">
         <span class="pw-note">비밀번호는 암호화(해시)돼 저장되며, 글 수정·삭제 때만 씁니다. 로그인 없이 쓸 수 있어요.</span>
       </div>
-      <div class="imgattach" data-imgattach="post"><button type="button" class="imgattach-btn">이미지 첨부</button><input type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden aria-label="글 이미지 첨부"><span class="imgattach-slot"></span></div>
+      <div class="imgattach" data-imgattach="post"><button type="button" class="imgattach-btn">이미지 첨부</button><input type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden aria-label="글 이미지 첨부"><span class="imgattach-slot"></span><span class="yt-note">링크를 붙이면 미리보기가 함께 보여요.</span></div>
       <div class="comp-foot">
         <span class="comp-note" id="commModeNote">연결이 불안정해 이 브라우저에만 임시 저장됩니다. 다른 기기에서는 보이지 않습니다.</span>
         <button type="button" class="comp-collapse-btn" id="compCollapse">접기</button>
@@ -1741,7 +1757,7 @@ function regionOfClinic(name){
   return null;
 }
 function sbRowToPost(row,replies){
-  return {id:row.id,pid:row.persona_id||(row.author_kind==="user"?"me":null),name:row.author_name||"",text:row.body||"",tags:row.tags||[],clinic:row.clinic_name||null,ts:Date.parse(row.created_at)||Date.now(),replies:replies||[],repliesLoaded:!!replies,provider:row.provider||null,user_id:row.user_id||null,viewCount:(typeof row.view_count==="number"?row.view_count:0),replyCount:(typeof row.reply_count==="number"?row.reply_count:null),imageUrl:row.image_url||null};
+  return {id:row.id,pid:row.persona_id||(row.author_kind==="user"?"me":null),name:row.author_name||"",text:row.body||"",tags:row.tags||[],clinic:row.clinic_name||null,ts:Date.parse(row.created_at)||Date.now(),replies:replies||[],repliesLoaded:!!replies,provider:row.provider||null,user_id:row.user_id||null,viewCount:(typeof row.view_count==="number"?row.view_count:0),replyCount:(typeof row.reply_count==="number"?row.reply_count:null),imageUrl:row.image_url||null,linkPreview:row.link_preview||null};
 }
 function replyCountOf(p){
   var c=(p&&typeof p.replyCount==="number")?p.replyCount:0;
@@ -1750,11 +1766,11 @@ function replyCountOf(p){
 }
 function viewCountOf(p){ return (p&&typeof p.viewCount==="number")?p.viewCount:0; }
 function sbRowToReply(row){
-  return {rid:row.id,pid:row.persona_id||(row.author_kind==="user"?"me":null),name:row.author_name||"",text:row.body||"",ts:Date.parse(row.created_at)||Date.now(),provider:row.provider||null,user_id:row.user_id||null,parentId:row.parent_id||null,imageUrl:row.image_url||null,isDeleted:!!row.is_deleted};
+  return {rid:row.id,pid:row.persona_id||(row.author_kind==="user"?"me":null),name:row.author_name||"",text:row.body||"",ts:Date.parse(row.created_at)||Date.now(),provider:row.provider||null,user_id:row.user_id||null,parentId:row.parent_id||null,imageUrl:row.image_url||null,isDeleted:!!row.is_deleted,linkPreview:row.link_preview||null};
 }
 function sbFetchAll(){
   /* password_hash가 클라이언트로 내려오지 않도록 필요한 컬럼만 조회한다 */
-  var postCols="id,author_name,author_kind,persona_id,body,tags,clinic_name,region,created_at,is_bot,is_pinned,provider,user_id,view_count,image_url";
+  var postCols="id,author_name,author_kind,persona_id,body,tags,clinic_name,region,created_at,is_bot,is_pinned,provider,user_id,view_count,image_url,link_preview";
   return sbClient.from("jaro_posts").select(postCols).order("created_at",{ascending:false})
   .then(function(res){
     if(res.error){
@@ -1772,7 +1788,7 @@ function sbFetchAll(){
       return;
     }
     /* password_hash가 클라이언트로 내려오지 않도록 필요한 컬럼만 조회한다 */
-    var replyCols="id,post_id,persona_id,author_kind,author_name,body,created_at,parent_id,image_url,is_deleted";
+    var replyCols="id,post_id,persona_id,author_kind,author_name,body,created_at,parent_id,image_url,is_deleted,link_preview";
     return sbClient.from("jaro_replies").select(replyCols).order("created_at",{ascending:true})
     .then(function(rres){
       if(rres.error){
@@ -1881,40 +1897,56 @@ function sbConnect(){
 }
 function sbInsertPost(post){
   var base={author_name:post.name,author_kind:"user",persona_id:null,body:post.text,tags:post.tags,clinic_name:post.clinic,region:regionOfClinic(post.clinic)};
-  var full={author_name:base.author_name,author_kind:"user",persona_id:null,body:base.body,tags:base.tags,clinic_name:base.clinic_name,region:base.region,password_hash:post.password_hash||null,anon_id:post.anon_id||null,provider:post.provider||null,user_id:post.user_id||null,image_url:post.imageUrl||null};
+  var full={author_name:base.author_name,author_kind:"user",persona_id:null,body:base.body,tags:base.tags,clinic_name:base.clinic_name,region:base.region,password_hash:post.password_hash||null,anon_id:post.anon_id||null,provider:post.provider||null,user_id:post.user_id||null,image_url:post.imageUrl||null,link_preview:post.linkPreview||null};
   function doInsert(row){
     /* 반환 행에도 password_hash가 실리지 않도록 필요한 컬럼만 받는다 */
     return sbClient.from("jaro_posts").insert(row).select("id,author_name,author_kind,persona_id,body,tags,clinic_name,created_at").single().then(function(res){
       if(res.error) throw res.error;
       var np=sbRowToPost(res.data,[]);
       np.provider=post.provider||null; np.user_id=post.user_id||null;
-      np.viewCount=0; np.replyCount=0; np.imageUrl=post.imageUrl||null;
+      np.viewCount=0; np.replyCount=0; np.imageUrl=post.imageUrl||null; np.linkPreview=post.linkPreview||null;
       REMOTE.posts.unshift(np);
       return np;
     });
   }
-  /* v3 컬럼 적용 전 DB에서는 새 컬럼이 없어 실패하므로, 그 경우 기본 컬럼만으로 다시 시도한다.
+  /* link_preview 컬럼이 아직 없는 DB에서는 미리보기 없이 다시 시도한다.
+     그 외 v3 컬럼 적용 전 DB에서는 기본 컬럼만으로 다시 시도한다.
      단, 이미지가 첨부된 글은 이미지 없이 조용히 저장하지 않는다. */
-  return doInsert(full).catch(function(e){ if(post.imageUrl) throw e; return doInsert(base); });
+  return doInsert(full).catch(function(e){
+    if(post.linkPreview){
+      var noPreview={}; for(var k in full) if(k!=="link_preview") noPreview[k]=full[k];
+      return doInsert(noPreview).catch(function(e2){ if(post.imageUrl) throw e2; return doInsert(base); });
+    }
+    if(post.imageUrl) throw e;
+    return doInsert(base);
+  });
 }
 function sbInsertReply(postId,reply){
   /* 봇 답글은 브라우저에서 INSERT하지 않는다(Worker가 서버 측에서 삽입). 이 경로는 사용자 답글(pid "me") 전용이다. */
   var base={post_id:postId,author_name:reply.name,author_kind:"user",persona_id:null,body:reply.text};
-  var full={post_id:base.post_id,author_name:base.author_name,author_kind:"user",persona_id:null,body:base.body,password_hash:reply.password_hash||null,parent_id:reply.parentId||null,image_url:reply.imageUrl||null};
+  var full={post_id:base.post_id,author_name:base.author_name,author_kind:"user",persona_id:null,body:base.body,password_hash:reply.password_hash||null,parent_id:reply.parentId||null,image_url:reply.imageUrl||null,link_preview:reply.linkPreview||null};
   function doInsert(row){
     /* 반환 행에도 password_hash가 실리지 않도록 필요한 컬럼만 받는다 */
     return sbClient.from("jaro_replies").insert(row).select("id,post_id,persona_id,author_kind,author_name,body,created_at").single().then(function(res){
       if(res.error) throw res.error;
       var nr=sbRowToReply(res.data);
       nr.provider=reply.provider||null; nr.user_id=reply.user_id||null; nr.verified=!!reply.verified;
-      nr.parentId=reply.parentId||null; nr.imageUrl=reply.imageUrl||null;
+      nr.parentId=reply.parentId||null; nr.imageUrl=reply.imageUrl||null; nr.linkPreview=reply.linkPreview||null;
       if(REMOTE.posts) for(var i=0;i<REMOTE.posts.length;i++) if(REMOTE.posts[i].id===postId){ REMOTE.posts[i].replies.push(nr); break; }
       return nr;
     });
   }
-  /* password_hash 컬럼 적용 전 DB에서는 실패하므로, 그 경우 기본 컬럼만으로 다시 시도한다.
+  /* link_preview 컬럼이 아직 없는 DB에서는 미리보기 없이 다시 시도한다.
+     그 외 password_hash 컬럼 적용 전 DB에서는 기본 컬럼만으로 다시 시도한다.
      단, 대댓글이거나 이미지가 첨부된 답글은 그 정보 없이 조용히 저장하지 않는다. */
-  return doInsert(full).catch(function(e){ if(reply.parentId||reply.imageUrl) throw e; return doInsert(base); });
+  return doInsert(full).catch(function(e){
+    if(reply.linkPreview){
+      var noPreview={}; for(var k in full) if(k!=="link_preview") noPreview[k]=full[k];
+      return doInsert(noPreview).catch(function(e2){ if(reply.parentId||reply.imageUrl) throw e2; return doInsert(base); });
+    }
+    if(reply.parentId||reply.imageUrl) throw e;
+    return doInsert(base);
+  });
 }
 function showThreadReportErr(btn,msg){
   var old=document.getElementById("threadReportErr"); if(old) old.remove();
@@ -2150,6 +2182,107 @@ function postImgHTML(url){
   if(!url) return "";
   return '<a class="post-imgwrap" href="'+escQ(url)+'" target="_blank" rel="noopener"><img src="'+escQ(url)+'" alt="첨부 이미지" loading="lazy"></a>';
 }
+/* ---------- 본문 링크 · 유튜브 임베드 ---------- */
+function commYoutubeId(text){
+  var re=/(?:^|[^A-Za-z0-9.-])(?:https?:\/\/)?(?:(?:www\.|m\.)?youtube\.com\/(?:watch\?[^\s#]*?\bv=|shorts\/|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{11})(?![A-Za-z0-9_-])/i;
+  var m=re.exec(String(text||""));
+  return m?m[1]:null;
+}
+function commTextHTML(text){
+  var src=String(text||"");
+  var re=/(https?:\/\/[^\s<>"']+|www\.[^\s<>"']+|(?:m\.|www\.)?youtube\.com\/[^\s<>"']+|youtu\.be\/[^\s<>"']+)/gi;
+  var out="", last=0, m;
+  while((m=re.exec(src))!==null){
+    var raw=m[0], url=raw;
+    while(/[.,!?;:]$/.test(url)) url=url.slice(0,-1);
+    while(/\)$/.test(url)&&(url.split("(").length<url.split(")").length)) url=url.slice(0,-1);
+    while(/[\]}]$/.test(url)) url=url.slice(0,-1);
+    if(!url) continue;
+    var start=m.index, end=start+url.length;
+    out+=esc(src.slice(last,start));
+    var href=/^https?:\/\//i.test(url)?url:"https://"+url;
+    out+='<a class="post-link" href="'+escQ(href)+'" target="_blank" rel="noopener noreferrer">'+esc(url)+'</a>';
+    last=end;
+    re.lastIndex=end;
+  }
+  out+=esc(src.slice(last));
+  return out;
+}
+function commYoutubeHTML(text,playable){
+  var id=commYoutubeId(text);
+  if(!id) return "";
+  return '<div class="yt-embed"><button type="button" class="yt-thumb"'+(playable?' data-yt-play="'+id+'"':"")+' aria-label="유튜브 영상 '+(playable?"재생":"보기")+'"><img src="https://i.ytimg.com/vi/'+id+'/hqdefault.jpg" alt="유튜브 영상 썸네일" loading="lazy"><span class="yt-play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></span></button></div>';
+}
+/* ---------- 링크 미리보기 카드 (일반 URL, 유튜브 제외) ---------- */
+function commSafeHttpUrl(u){
+  if(!u||typeof u!=="string") return null;
+  try{
+    var parsed=new URL(u);
+    if(parsed.protocol!=="http:"&&parsed.protocol!=="https:") return null;
+    return parsed.href;
+  }catch(e){ return null; }
+}
+function commFirstLinkUrl(text){
+  var src=String(text||"");
+  var re=/(https?:\/\/[^\s<>"']+|www\.[^\s<>"']+)/gi;
+  var m;
+  while((m=re.exec(src))!==null){
+    var url=m[0];
+    while(/[.,!?;:]$/.test(url)) url=url.slice(0,-1);
+    while(/\)$/.test(url)&&(url.split("(").length<url.split(")").length)) url=url.slice(0,-1);
+    while(/[\]}]$/.test(url)) url=url.slice(0,-1);
+    if(!url) continue;
+    var href=/^https?:\/\//i.test(url)?url:"https://"+url;
+    var safe=commSafeHttpUrl(href);
+    if(!safe) continue;
+    var host="";
+    try{ host=new URL(safe).hostname.toLowerCase(); }catch(e){}
+    /* 유튜브는 임베드가 따로 있으므로 미리보기 대상에서 제외한다 */
+    if(host==="youtu.be"||host==="youtube.com"||host==="www.youtube.com"||host==="m.youtube.com") continue;
+    return safe;
+  }
+  return null;
+}
+function commFetchLinkPreview(text){
+  /* 작성 시 첫 일반 URL의 메타데이터를 가져온다. 실패해도 글 저장을 막지 않는다. */
+  var url=commFirstLinkUrl(text);
+  if(!url||typeof fetch!=="function") return Promise.resolve(null);
+  var ctrl=(typeof AbortController!=="undefined")?new AbortController():null;
+  var timer=ctrl?setTimeout(function(){ try{ ctrl.abort(); }catch(e){} },5000):null;
+  function done(){ if(timer) clearTimeout(timer); }
+  return fetch("https://api.microlink.io?url="+encodeURIComponent(url),ctrl?{signal:ctrl.signal}:undefined)
+  .then(function(res){ done(); if(!res.ok) throw new Error("microlink "+res.status); return res.json(); })
+  .then(function(json){
+    var d=json&&json.data;
+    if(!d||!d.title) return null;
+    var host="";
+    try{ host=new URL(url).hostname; }catch(e){}
+    return {
+      url:url,
+      title:String(d.title).slice(0,200),
+      description:d.description?String(d.description).slice(0,300):"",
+      image:(d.image&&commSafeHttpUrl(d.image.url))||"",
+      publisher:d.publisher?String(d.publisher).slice(0,100):host
+    };
+  })
+  .catch(function(){ done(); return null; });
+}
+function commLinkCardHTML(preview){
+  if(!preview||typeof preview!=="object") return "";
+  var url=commSafeHttpUrl(preview.url);
+  var title=preview.title?String(preview.title):"";
+  if(!url||!title) return "";
+  var img=commSafeHttpUrl(preview.image);
+  var domain=preview.publisher?String(preview.publisher):"";
+  if(!domain){ try{ domain=new URL(url).hostname; }catch(e){} }
+  var h='<a class="linkcard" href="'+escQ(url)+'" target="_blank" rel="noopener noreferrer">';
+  if(img) h+='<span class="linkcard-thumb"><img src="'+escQ(img)+'" alt="" loading="lazy"></span>';
+  h+='<span class="linkcard-body"><span class="linkcard-title">'+esc(title)+'</span>';
+  if(preview.description) h+='<span class="linkcard-desc">'+esc(String(preview.description))+'</span>';
+  if(domain) h+='<span class="linkcard-domain">'+esc(domain)+'</span>';
+  h+='</span></a>';
+  return h;
+}
 function imgAttachHTML(key){
   return '<div class="imgattach" data-imgattach="'+escQ(key)+'"><button type="button" class="imgattach-btn">이미지 첨부</button><input type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden aria-label="이미지 첨부"><span class="imgattach-slot"></span></div>';
 }
@@ -2272,7 +2405,7 @@ function closeComposer(){
 function postHTML(p){
   var h='<article class="post" data-post="'+p.id+'">'+avatarHTML(p);
   h+='<div class="post-main"><div class="post-head"><span class="post-name">'+esc(p.name)+'</span>'+botMark(p)+provMark(p)+verifiedMark(p)+'<span class="post-time">'+fmtTime(p.ts)+'</span><span class="post-views">조회 '+viewCountOf(p)+'</span></div>';
-  h+='<p class="post-text clamp3">'+esc(p.text)+'</p>'+postImgHTML(p.imageUrl);
+  h+='<p class="post-text clamp3">'+commTextHTML(p.text)+'</p>'+postImgHTML(p.imageUrl)+commYoutubeHTML(p.text,false)+commLinkCardHTML(p.linkPreview);
   if(p.clinic) h+='<button type="button" class="post-clinic" data-clinic-link="'+escQ(p.clinic)+'">연결된 병원 · '+esc(p.clinic)+'</button>';
   if(p.tags.length) h+='<div class="post-tags">'+p.tags.slice(0,3).map(function(t){return '<span class="ptag">#'+esc(t)+'</span>'}).join("")+'</div>';
   h+='<div class="post-actions">'+likeBtnHTML(p)+'<button type="button" class="pact" data-open-thread="'+p.id+'">'+REPLY_SVG+'답글 '+replyCountOf(p)+'개</button>';
@@ -2436,9 +2569,10 @@ var compTags={};
     }
     function savePost(){
       submitBtn.disabled=true;
-      /* 첨부 이미지를 먼저 Storage에 올리고 공개 URL을 글에 넣는다 */
-      commImgUpload("post").then(function(url){
-        if(url) post.imageUrl=url;
+      /* 첨부 이미지 업로드와 링크 미리보기 수집을 병렬로 한다. 미리보기 실패는 저장을 막지 않는다. */
+      Promise.all([commImgUpload("post"),commFetchLinkPreview(text)]).then(function(rs){
+        if(rs[0]) post.imageUrl=rs[0];
+        if(rs[1]) post.linkPreview=rs[1];
         if(REMOTE.mode==="remote"&&sbClient){
           return sbInsertPost(post).then(function(saved){
             registerMyPost(saved.id,post.password_hash);
@@ -2459,7 +2593,7 @@ var compTags={};
 
 /* 피드 클릭 위임 */
 document.getElementById("feed").addEventListener("click",function(e){
-  if(e.target.closest(".post-imgwrap")){ e.stopPropagation(); return; }
+  if(e.target.closest(".post-imgwrap")||e.target.closest(".post-link")||e.target.closest(".linkcard")){ e.stopPropagation(); return; }
   var lk=e.target.closest("[data-like]");
   if(lk){ e.stopPropagation(); toggleLike(lk.getAttribute("data-like")); return; }
   var mg=e.target.closest("[data-manage-post]");
@@ -2468,6 +2602,15 @@ document.getElementById("feed").addEventListener("click",function(e){
   if(cl){ e.stopPropagation(); openClinicByName(cl.getAttribute("data-clinic-link")); return; }
   var art=e.target.closest("[data-post]");
   if(art) openThread(art.getAttribute("data-post"));
+});
+/* 상세·답글 유튜브 썸네일을 누르면 그 자리에서 재생한다 (카드 썸네일은 상세 열기로 이어진다) */
+document.addEventListener("click",function(e){
+  var yt=e.target.closest("[data-yt-play]");
+  if(!yt) return;
+  var id=yt.getAttribute("data-yt-play")||"";
+  if(!/^[A-Za-z0-9_-]{11}$/.test(id)) return;
+  var box=yt.closest(".yt-embed");
+  if(box) box.innerHTML='<iframe src="https://www.youtube-nocookie.com/embed/'+id+'?autoplay=1" title="유튜브 영상" allow="accelerometer; autoplay; encrypted-media; picture-in-picture" allowfullscreen loading="lazy"></iframe>';
 });
 function openClinicByName(name){
   for(var i=0;i<CLINICS.length;i++) if(CLINICS[i].name===name){ openDetail(i); return; }
@@ -3143,7 +3286,7 @@ function commEnsureReplies(p){
   if(!p||REMOTE.mode!=="remote"||!sbClient||!isUuidId(p.id)) return;
   if(p.repliesLoaded||p.repliesLoading) return;
   p.repliesLoading=true; p.repliesError=false;
-  sbClient.from("jaro_replies").select("id,post_id,persona_id,author_kind,author_name,body,created_at,parent_id,image_url,is_deleted").eq("post_id",p.id).order("created_at",{ascending:true})
+  sbClient.from("jaro_replies").select("id,post_id,persona_id,author_kind,author_name,body,created_at,parent_id,image_url,is_deleted,link_preview").eq("post_id",p.id).order("created_at",{ascending:true})
   .then(function(res){
     p.repliesLoading=false;
     if(res.error) throw res.error;
@@ -3194,7 +3337,7 @@ function commShowHashNotice(id){
 }
 function commFetchSinglePost(id){
   /* 현재 페이지 창에 없는 글은 명시 컬럼으로 단건 조회한다 (password_hash 제외) */
-  var cols="id,author_name,author_kind,persona_id,body,tags,clinic_name,region,created_at,is_bot,is_pinned,provider,user_id,view_count,image_url";
+  var cols="id,author_name,author_kind,persona_id,body,tags,clinic_name,region,created_at,is_bot,is_pinned,provider,user_id,view_count,image_url,link_preview";
   return sbClient.from("jaro_posts").select(cols).eq("id",id).maybeSingle()
   .then(function(res){
     if(res.error){
@@ -3280,7 +3423,7 @@ function replyItemHTML(p,r,isChild){
   var h='<div class="replyitem'+(isChild?" child":"")+(r.isDeleted?" deleted":"")+'" data-reply-item="'+escQ(r.rid||"")+'">'+avatarHTML(r,true)+'<div class="post-main">';
   h+='<div class="post-head"><span class="post-name" style="font-size:14px">'+esc(r.name)+'</span>'+botMark(r)+provMark(r)+verifiedMark(r)+'<span class="post-time">'+fmtTime(r.ts)+'</span></div>';
   if(r.isDeleted) h+='<p class="post-text">삭제된 답글입니다.</p>';
-  else h+='<p class="post-text">'+esc(r.text)+'</p>'+postImgHTML(r.imageUrl);
+  else h+='<p class="post-text">'+commTextHTML(r.text)+'</p>'+postImgHTML(r.imageUrl)+commYoutubeHTML(r.text,true)+commLinkCardHTML(r.linkPreview);
   h+='<div class="post-actions" style="margin-top:4px">';
   if(!r.isDeleted) h+=replyLikeBtnHTML(p,r);
   if(r.rid) h+='<button type="button" class="pact" style="font-size:12px" data-reply-to="'+escQ(r.rid)+'">답글</button>';
@@ -3330,9 +3473,10 @@ function submitCommReply(p,o){
   function doSave(hash){
     if(hash) reply.password_hash=hash;
     o.submitBtn.disabled=true;
-    /* 첨부 이미지를 먼저 Storage에 올리고 공개 URL을 답글에 넣는다 */
-    commImgUpload(o.imgKey).then(function(url){
-      if(url) reply.imageUrl=url;
+    /* 첨부 이미지 업로드와 링크 미리보기 수집을 병렬로 한다. 미리보기 실패는 저장을 막지 않는다. */
+    Promise.all([commImgUpload(o.imgKey),commFetchLinkPreview(o.text)]).then(function(rs){
+      if(rs[0]) reply.imageUrl=rs[0];
+      if(rs[1]) reply.linkPreview=rs[1];
       return addReplyTo(p.id,reply);
     }).then(function(saved){
       jaroRegisterMyReply((saved&&saved.rid)||reply.rid,hash||null);
@@ -3394,7 +3538,7 @@ function renderThread(){
   var p=getPost(openThreadId); if(!p) return;
   var reported=!!MEMSTORE.reports[p.id];
   var h='<div class="closebar"><button type="button" class="backbtn" id="threadBack" aria-label="목록으로 돌아가기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><div class="closebar-main"><h3 id="threadTitle">이야기</h3><div class="loc" id="threadMeta">'+threadMetaText(p)+'</div></div><button type="button" class="iconbtn" id="threadClose" aria-label="닫기">×</button></div>';
-  h+='<div class="orig" style="display:flex;gap:12px;margin-top:16px">'+avatarHTML(p)+'<div class="post-main"><div class="post-head"><span class="post-name">'+esc(p.name)+'</span>'+botMark(p)+provMark(p)+verifiedMark(p)+'<span class="post-time">'+fmtTime(p.ts)+'</span></div><p class="post-text">'+esc(p.text)+'</p>'+postImgHTML(p.imageUrl);
+  h+='<div class="orig" style="display:flex;gap:12px;margin-top:16px">'+avatarHTML(p)+'<div class="post-main"><div class="post-head"><span class="post-name">'+esc(p.name)+'</span>'+botMark(p)+provMark(p)+verifiedMark(p)+'<span class="post-time">'+fmtTime(p.ts)+'</span></div><p class="post-text">'+commTextHTML(p.text)+'</p>'+postImgHTML(p.imageUrl)+commYoutubeHTML(p.text,true)+commLinkCardHTML(p.linkPreview);
   if(p.clinic) h+='<button type="button" class="post-clinic" data-clinic-link="'+escQ(p.clinic)+'">연결된 병원 · '+esc(p.clinic)+'</button>';
   if(p.tags.length) h+='<div class="post-tags">'+p.tags.slice(0,3).map(function(t){return '<span class="ptag">#'+esc(t)+'</span>'}).join("")+'</div>';
   h+='<div class="post-actions">'+likeBtnHTML(p)+'<button type="button" class="pact" data-report="'+p.id+'"'+(reported?" disabled":"")+'>'+(reported?"신고 접수됨":"신고")+'</button>'+(jaroIsMyPost(p)?'<button type="button" class="pact" data-manage-post="'+p.id+'">내 글 관리</button>':"")+'</div>';
