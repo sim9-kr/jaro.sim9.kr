@@ -1,0 +1,18 @@
+# JARO by SIM9
+
+> 일본 마운자로 가격비교 — 한국에서 가장 빠르고 병원 리스트가 많은 일본 마운자로 가격 정보와 커뮤니티.
+
+JARO는 한국 사용자를 위한 일본 마운자로(Mounjaro) 가격비교 서비스입니다. 일본 클리닉 공식 페이지 기준 가격에 출처와 확인일을 표시합니다. 처방과 용량은 진료 후 최종 결정됩니다.
+
+## 핵심 페이지
+
+- [홈](https://jaro.sim9.kr/): 일본 마운자로 가격비교, 총여행비용 계산기, 커뮤니티
+- [클리닉 목록](https://jaro.sim9.kr/clinics): 지역별 클리닉 가격표
+- [후쿠오카](https://jaro.sim9.kr/cities/fukuoka): 후쿠오카 클리닉 최저가·중앙값·총비용
+- [오사카](https://jaro.sim9.kr/cities/osaka): 오사카 클리닉 최저가·중앙값·총비용
+- [도쿄](https://jaro.sim9.kr/cities/tokyo): 도쿄 클리닉 최저가·중앙값·총비용
+- [온라인 진료](https://jaro.sim9.kr/cities/online): 온라인 진료 클리닉 최저가·중앙값·총비용
+
+## 사이트맵
+
+- [sitemap.xml](https://jaro.sim9.kr/sitemap.xml)
