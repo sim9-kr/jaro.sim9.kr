@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
   <url><loc>https://jaro.sim9.kr/</loc></url>
   <url><loc>https://jaro.sim9.kr/clinics</loc></url>
   <url><loc>https://jaro.sim9.kr/clinics/clinic-fukuoka-1</loc></url>
@@ -35,8 +35,54 @@
   <url><loc>https://jaro.sim9.kr/clinics/clinic-etc-1</loc></url>
   <url><loc>https://jaro.sim9.kr/clinics/clinic-etc-2</loc></url>
   <url><loc>https://jaro.sim9.kr/clinics/clinic-etc-3</loc></url>
-  <url><loc>https://jaro.sim9.kr/cities/fukuoka</loc></url>
-  <url><loc>https://jaro.sim9.kr/cities/osaka</loc></url>
-  <url><loc>https://jaro.sim9.kr/cities/tokyo</loc></url>
-  <url><loc>https://jaro.sim9.kr/cities/online</loc></url>
+  <url><loc>https://jaro.sim9.kr/cities/fukuoka</loc><image:image><image:loc>https://jaro.sim9.kr/images/fukuoka-tenjin-mounjaro.jpg</image:loc><image:title>후쿠오카 텐진 마운자로 클리닉 가격비교</image:title></image:image></url>
+  <url><loc>https://jaro.sim9.kr/cities/osaka</loc><image:image><image:loc>https://jaro.sim9.kr/images/osaka-mounjaro.jpg</image:loc><image:title>오사카 마운자로 클리닉 가격비교</image:title></image:image></url>
+  <url><loc>https://jaro.sim9.kr/cities/tokyo</loc><image:image><image:loc>https://jaro.sim9.kr/images/tokyo-mounjaro.jpg</image:loc><image:title>도쿄 마운자로 클리닉 가격비교</image:title></image:image></url>
+  <url><loc>https://jaro.sim9.kr/cities/online</loc><image:image><image:loc>https://jaro.sim9.kr/images/fukuoka-hakata-mounjaro.jpg</image:loc><image:title>일본 온라인 진료 마운자로 가격비교</image:title></image:image></url>
+  <url><loc>https://jaro.sim9.kr/guide</loc></url>
+  <url><loc>https://jaro.sim9.kr/guide/japan-mounjaro-prescription</loc></url>
+  <url><loc>https://jaro.sim9.kr/guide/fukuoka-mounjaro-same-day</loc></url>
+  <url><loc>https://jaro.sim9.kr/guide/osaka-mounjaro-price</loc></url>
+  <url><loc>https://jaro.sim9.kr/guide/tokyo-mounjaro-price</loc></url>
+  <url><loc>https://jaro.sim9.kr/guide/online-mounjaro</loc></url>
+  <url><loc>https://jaro.sim9.kr/guide/mounjaro-2-5mg-japan-price</loc></url>
+  <url><loc>https://jaro.sim9.kr/guide/mounjaro-5mg-japan-price</loc></url>
+  <url><loc>https://jaro.sim9.kr/guide/japan-mounjaro-total-cost</loc></url>
+  <url><loc>https://jaro.sim9.kr/guide/mounjaro-without-prescription</loc></url>
+  <url><loc>https://jaro.sim9.kr/guide/japan-trip-mounjaro-plan</loc></url>
+  <url><loc>https://jaro.sim9.kr/news</loc></url>
+  <url><loc>https://jaro.sim9.kr/ja</loc></url>
+  <url><loc>https://jaro.sim9.kr/tags/fukuoka</loc></url>
+  <url><loc>https://jaro.sim9.kr/tags/osaka</loc></url>
+  <url><loc>https://jaro.sim9.kr/tags/tokyo</loc></url>
+  <url><loc>https://jaro.sim9.kr/tags/price</loc></url>
+  <url><loc>https://jaro.sim9.kr/tags/travel</loc></url>
+  <url><loc>https://jaro.sim9.kr/tags/question</loc></url>
+  <url><loc>https://jaro.sim9.kr/community</loc></url>
+  <url><loc>https://jaro.sim9.kr/community/a6462dec</loc></url>
+  <url><loc>https://jaro.sim9.kr/community/b298248e</loc></url>
+  <url><loc>https://jaro.sim9.kr/community/c791e3b9</loc></url>
+  <url><loc>https://jaro.sim9.kr/community/096a489c</loc></url>
+  <url><loc>https://jaro.sim9.kr/community/1e8f50c4</loc></url>
+  <url><loc>https://jaro.sim9.kr/community/b3959889</loc></url>
+  <url><loc>https://jaro.sim9.kr/community/dbdef0b7</loc></url>
+  <url><loc>https://jaro.sim9.kr/community/6d548928</loc></url>
+  <url><loc>https://jaro.sim9.kr/community/790ec20e</loc></url>
+  <url><loc>https://jaro.sim9.kr/community/a1e6ae51</loc></url>
+  <url><loc>https://jaro.sim9.kr/community/f0890d3c</loc></url>
+  <url><loc>https://jaro.sim9.kr/community/c5e4c91a</loc></url>
+  <url><loc>https://jaro.sim9.kr/community/f76cb99f</loc></url>
+  <url><loc>https://jaro.sim9.kr/community/61dcd71a</loc></url>
+  <url><loc>https://jaro.sim9.kr/community/22dbf97f</loc></url>
+  <url><loc>https://jaro.sim9.kr/community/b1d8fbf1</loc></url>
+  <url><loc>https://jaro.sim9.kr/community/3ed06dbe</loc></url>
+  <url><loc>https://jaro.sim9.kr/community/e25a95c0</loc></url>
+  <url><loc>https://jaro.sim9.kr/community/77475360</loc></url>
+  <url><loc>https://jaro.sim9.kr/community/6252ee84</loc></url>
+  <url><loc>https://jaro.sim9.kr/community/74455276</loc></url>
+  <url><loc>https://jaro.sim9.kr/community/97bff8c9</loc></url>
+  <url><loc>https://jaro.sim9.kr/community/fd2da87d</loc></url>
+  <url><loc>https://jaro.sim9.kr/community/4105e287</loc></url>
+  <url><loc>https://jaro.sim9.kr/community/816d0136</loc></url>
+  <url><loc>https://jaro.sim9.kr/community/06efd351</loc></url>
 </urlset>
