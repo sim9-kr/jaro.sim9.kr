@@ -842,7 +842,7 @@ body.locked{overflow:hidden}
     </figure>
   </div>
   <div class="snapshot" aria-label="용량별 최저가 요약">
-    <div class="snap-head"><b>용량별 최저가</b><span>상세 수록 클리닉 기준 · 2026년 12월 4일 확인</span></div>
+    <div class="snap-head"><b>용량별 최저가</b><span>상세 수록 클리닉 기준 · <span id="snapCheckedDate">2026년 12월 21일 확인</span></span></div>
     <div class="snapgrid" id="snapGrid"><div class="snap"><small>용량별 최저가</small><div class="meta">용량별 최저가를 불러오는 중…</div></div></div>
     <noscript><p style="font-size:13px;color:var(--ink2);margin-top:10px">이 페이지는 JavaScript가 필요합니다. JavaScript를 켜고 다시 열어주세요.</p></noscript>
     <p class="source">모든 가격에는 출처와 확인일이 함께 표시됩니다. 초진료·배송비 같은 추가 비용은 클리닉마다 다르니, 가격 옆의 조건을 함께 보세요.</p>
@@ -3951,6 +3951,7 @@ function scheduleBotReply(postId,userText){
     var dot=y+"."+m+"."+dd, dash=y+"-"+m+"-"+dd;
     var a=document.getElementById("priceCheckedDate"); if(a) a.textContent=dot;
     var b=document.getElementById("dataBasisDate"); if(b) b.textContent=dash;
+    var c=document.getElementById("snapCheckedDate"); if(c) c.textContent=y+"년 "+(k.getUTCMonth()+1)+"월 "+k.getUTCDate()+"일 확인";
   }).catch(function(){});
 })();
 </script>
